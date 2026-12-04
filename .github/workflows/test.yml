@@ -9,7 +9,7 @@ on:
 
 jobs:
   check:
-    name: Foundry project
+    name: Contracts: format, build and tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -33,3 +33,26 @@ jobs:
 
       - name: Run Forge tests
         run: forge test -vvv
+
+  chains:
+    name: Scripts and the on-chain evidence
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck the scripts and the Worker
+        run: npm run typecheck
+
+      - name: Re-check every claim in EVIDENCE.md against Base Sepolia and Lasna
+        run: npm run verify || (sleep 30 && npm run verify)
