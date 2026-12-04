@@ -74,6 +74,7 @@ export const erc20 = parseAbi([
 ]);
 
 export type Deployment = {
+  deployer: Address;
   reactive: { chainId: number; address: Address; tx: Hex };
   hub: { chainId: number; address: Address; tx: Hex; minAmount: string; circleFee: string };
   tryIt?: { address: Address; tx: Hex; operator: Address; amount: string; roundSeconds: number };

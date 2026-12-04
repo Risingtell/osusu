@@ -1,0 +1,26 @@
+{
+  "deployer": "0xeb60B7410c5fdcc052DB2718D866a6Bd249945F0",
+  "reactive": {
+    "chainId": 5318007,
+    "address": "0x6da2939ce9ce0c147f98d402159cc7c002b60f42",
+    "tx": "0x6aceeae9345505c4f63a15cacaf83f00aee848af8a3fc594c0bfeb16eebc257a"
+  },
+  "hub": {
+    "chainId": 84532,
+    "address": "0x6da2939ce9ce0c147f98d402159cc7c002b60f42",
+    "tx": "0xec23f8f9b016f244ae4cc7a4a7b7e68674ccfb4e12a95312f22addfadc451586",
+    "minAmount": "0.1",
+    "circleFee": "0.0001"
+  },
+  "tryIt": {
+    "address": "0xa591311f9371a482b58f90b21e7fcd0a3efe62b6",
+    "tx": "0x3adc927ddaac41c945955e252971e504d58bc6e6da622aed0b422f8d30da4cec",
+    "operator": "0x51897f7a6a02c9BF94a72F8D0909512BdD19EB32",
+    "amount": "0.25",
+    "roundSeconds": 180
+  },
+  "setHubTx": "0xfb9b7dbb0c880c8d2484e8e8080b3d4ddce1d0db2b59d97130caf13f878074b2",
+  "callbackProxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
+  "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "deployedAt": "2026-12-04T14:54:35.967Z"
+}

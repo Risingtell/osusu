@@ -11,7 +11,9 @@
     "verify": "tsx scripts/verify.ts",
     "typecheck": "tsc",
     "web": "tsx scripts/web-data.ts",
-    "fund-sepolia": "tsx scripts/fund-from-sepolia.ts"
+    "fund-sepolia": "tsx scripts/fund-from-sepolia.ts",
+    "verify-source": "tsx scripts/verify-source.ts",
+    "fund-try": "tsx scripts/fund-try.ts"
   },
   "dependencies": {
     "@types/node": "^26.6.11",

@@ -121,6 +121,7 @@ console.log(`  ${links.baseTx(tryTx)}`);
 console.log(`  It still needs test USDC: send some to ${tryIt}`);
 
 saveDeployment({
+  deployer: me,
   reactive: { chainId: lasna.id, address: reactive, tx: rcTx },
   hub: {
     chainId: base.id, address: hub, tx: hubTx, minAmount: fmt(MIN_AMOUNT, 6), circleFee: formatEther(CIRCLE_FEE),
