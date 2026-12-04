@@ -9,7 +9,8 @@
     "demo": "tsx scripts/demo.ts",
     "evidence": "tsx scripts/evidence.ts",
     "verify": "tsx scripts/verify.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "web": "tsx scripts/web-data.ts"
   },
   "dependencies": {
     "@types/node": "^26.6.11",

@@ -50,8 +50,10 @@ const save = () => fs.writeFileSync(EVIDENCE_FILE, JSON.stringify(evidence, null
 
 const say = (s: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${s}`);
 
-async function baseSend(w: (typeof member)[number], fn: string, args: unknown[], to: Address = hub, abi = hubAbi) {
-  const hash = await w.base.writeContract({ address: to, abi, functionName: fn, args } as never);
+async function baseSend(
+  w: (typeof member)[number], fn: string, args: unknown[], to: Address = hub, abi = hubAbi, value?: bigint,
+) {
+  const hash = await w.base.writeContract({ address: to, abi, functionName: fn, args, value } as never);
   const receipt = await baseClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== "success") throw new Error(`${fn} reverted: ${links.baseTx(hash)}`);
   return receipt;
@@ -159,9 +161,11 @@ for (let i = 0; i < 4; i++) {
 say(`members funded: ${NAMES.join(", ")} each hold ${fmt(perMember, 6)} USDC or more`);
 
 // ------------------------------------------------------------ 1. the circle
-const created = await baseSend(deployer as never, "createCircle", [
-  `Demo circle, ${ROUND_SECONDS / 60n}-minute rounds`, dep.usdc, AMOUNT, ROUND_SECONDS, addr,
-]);
+const fee = (await baseClient.readContract({ address: hub, abi: hubAbi, functionName: "CIRCLE_FEE" })) as bigint;
+const created = await baseSend(
+  deployer as never, "createCircle", [`Demo circle, ${ROUND_SECONDS / 60n}-minute rounds`, AMOUNT, ROUND_SECONDS, addr],
+  hub, hubAbi, fee,
+);
 const id = (hubEvents(created.logs).find((e) => e.eventName === "CircleCreated")!.args as any).circleId as bigint;
 evidence.circleId = Number(id);
 evidence.manual.createCircle = created.transactionHash;
@@ -179,7 +183,7 @@ await sleep(8000); // let the reactive contract see RoundOpened
 let lasnaFrom = await lasnaClient.getBlockNumber();
 let baseFrom = await baseClient.getBlockNumber();
 let last!: TransactionReceipt;
-for (let i = 0; i < 4; i++) last = await baseSend(member[i], "contribute", [id]);
+for (let i = 0; i < 4; i++) last = await baseSend(member[i], "contribute", [id, 1n]);
 await record("Everyone pays: the last payment closes the round", id, 1n,
   { chain: "base-sepolia", tx: last.transactionHash, what: "Dayo's payment, the last of four", at: await blockTime(last.blockNumber) },
   lasnaFrom, baseFrom, 300);
@@ -187,7 +191,7 @@ await record("Everyone pays: the last payment closes the round", id, 1n,
 // ------------------------------------------------------------ round 2: chidi misses, the clock closes it
 lasnaFrom = await lasnaClient.getBlockNumber();
 baseFrom = await baseClient.getBlockNumber();
-for (const i of [0, 1, 3]) await baseSend(member[i], "contribute", [id]);
+for (const i of [0, 1, 3]) await baseSend(member[i], "contribute", [id, 2n]);
 const c2 = (await baseClient.readContract({ address: hub, abi: hubAbi, functionName: "getCircle", args: [id] })) as any;
 say(`round 2: Chidi does not pay. Deadline ${new Date(Number(c2.endsAt) * 1000).toISOString()}; nobody will act`);
 await record("Nobody acts: the deadline passes and Reactive's clock closes the round", id, 2n,
@@ -200,7 +204,7 @@ await lasnaClient.waitForTransactionReceipt({ hash: pause });
 evidence.manual.pauseAutomation = pause;
 say(`automation switched off: ${links.lasnaTx(pause)}`);
 baseFrom = await baseClient.getBlockNumber();
-for (let i = 0; i < 4; i++) await baseSend(member[i], "contribute", [id]);
+for (let i = 0; i < 4; i++) await baseSend(member[i], "contribute", [id, 3n]);
 say("round 3: everyone paid; waiting 30 s to show nothing closes it by itself");
 await sleep(30_000);
 const still = (await baseClient.readContract({ address: hub, abi: hubAbi, functionName: "getCircle", args: [id] })) as any;
@@ -219,7 +223,7 @@ await sleep(8000);
 // ------------------------------------------------------------ round 4: the circle finishes itself
 lasnaFrom = await lasnaClient.getBlockNumber();
 baseFrom = await baseClient.getBlockNumber();
-for (let i = 0; i < 4; i++) last = await baseSend(member[i], "contribute", [id]);
+for (let i = 0; i < 4; i++) last = await baseSend(member[i], "contribute", [id, 4n]);
 const final = await record("The last round: the pot and the deposits go out by themselves", id, 4n,
   { chain: "base-sepolia", tx: last.transactionHash, what: "Dayo's payment, the last of four", at: await blockTime(last.blockNumber) },
   lasnaFrom, baseFrom, 300);

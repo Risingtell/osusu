@@ -4,15 +4,21 @@
 //
 //   npm run deploy            (REACT_ETH=0.2 REACTIVE_FUND=8 HUB_FUND=0.002 to change the amounts)
 import fs from "node:fs";
-import { formatEther, parseAbi, parseEther, type Address, type Hex } from "viem";
+import { formatEther, parseAbi, parseEther, parseUnits, type Address, type Hex } from "viem";
 import {
-  artifact, base, baseClient, DEPLOYMENT_FILE, fmt, lasna, lasnaClient, links, REACTIVE, saveDeployment, sleep, USDC,
-  wallets,
+  account, artifact, base, baseClient, DEPLOYMENT_FILE, fmt, lasna, lasnaClient, links, REACTIVE, saveDeployment, sleep,
+  USDC, wallets,
 } from "./lib.js";
 
 const REACT_ETH = parseEther(process.env.REACT_ETH ?? "0.2"); // Base Sepolia ETH swapped for lREACT (1 ETH = 100)
 const REACTIVE_FUND = parseEther(process.env.REACTIVE_FUND ?? "8"); // lREACT the reactive contract pays fees from
 const HUB_FUND = parseEther(process.env.HUB_FUND ?? "0.002"); // Base Sepolia ETH for callback fees
+const MIN_AMOUNT = parseUnits(process.env.MIN_AMOUNT ?? "0.1", 6); // smallest per-round amount, in USDC
+const CIRCLE_FEE = parseEther(process.env.CIRCLE_FEE ?? "0.0001"); // ETH each circle pays towards its callbacks
+const TRY_AMOUNT = parseUnits(process.env.TRY_AMOUNT ?? "0.25", 6); // per-round amount of a try-it circle
+const TRY_ROUND = BigInt(process.env.TRY_ROUND ?? "180"); // seconds per round of a try-it circle
+const TRY_FUND = parseEther(process.env.TRY_FUND ?? "0.003"); // ETH for try-it circle fees (30 tries)
+const OPERATOR_FUND = parseEther(process.env.OPERATOR_FUND ?? "0.003"); // gas for the try-it service
 
 if (fs.existsSync(DEPLOYMENT_FILE) && !process.argv.includes("--again")) {
   console.error(`Already deployed (${DEPLOYMENT_FILE}). Pass --again to deploy a fresh pair.`);
@@ -30,9 +36,8 @@ console.log(`deployer ${me}\n  Base Sepolia ${formatEther(baseBal)} ETH\n  Lasna
 // 1. Test REACT, from Reactive's faucet on Base Sepolia.
 const lasnaNeed = REACTIVE_FUND + parseEther("1"); // plus gas for deploying and wiring
 if (lasnaBal < lasnaNeed) {
-  if (baseBal < REACT_ETH + HUB_FUND + parseEther("0.005")) {
-    throw new Error(`need about ${formatEther(REACT_ETH + HUB_FUND + parseEther("0.005"))} Base Sepolia ETH on ${me}`);
-  }
+  const need = REACT_ETH + HUB_FUND + TRY_FUND + OPERATOR_FUND + parseEther("0.005");
+  if (baseBal < need) throw new Error(`need about ${formatEther(need)} Base Sepolia ETH on ${me}`);
   step(`swapping ${formatEther(REACT_ETH)} Base Sepolia ETH for lREACT at Reactive's faucet`);
   const tx = await d.base.writeContract({
     address: REACTIVE.baseFaucet,
@@ -65,7 +70,9 @@ console.log(`  ${reactive}  (funded ${fmt(REACTIVE_FUND)} lREACT)\n  ${links.las
 step("deploying OsusuHub on Base Sepolia");
 const hubArt = artifact("OsusuHub");
 const hubTx = await d.base.deployContract({
-  abi: hubArt.abi, bytecode: hubArt.bytecode, args: [REACTIVE.baseCallbackProxy, reactive],
+  abi: hubArt.abi,
+  bytecode: hubArt.bytecode,
+  args: [REACTIVE.baseCallbackProxy, reactive, USDC, MIN_AMOUNT, CIRCLE_FEE],
 });
 const hubReceipt = await baseClient.waitForTransactionReceipt({ hash: hubTx });
 const hub = hubReceipt.contractAddress as Address;
@@ -97,9 +104,28 @@ try {
 await baseClient.waitForTransactionReceipt({ hash: fundTx });
 console.log(`  ${links.baseTx(fundTx)}`);
 
+// 6. The try-it helper: starts a two-person circle that pays a visitor first. Run by its own operator key.
+step("deploying OsusuTry (the try-it helper) on Base Sepolia");
+const tryArt = artifact("OsusuTry");
+const tryTx = await d.base.deployContract({
+  abi: tryArt.abi, bytecode: tryArt.bytecode, args: [hub, TRY_AMOUNT, TRY_ROUND], value: TRY_FUND,
+});
+const tryIt = (await baseClient.waitForTransactionReceipt({ hash: tryTx })).contractAddress as Address;
+const operator = account("operator").address;
+const opTx = await d.base.writeContract({ address: tryIt, abi: tryArt.abi, functionName: "setOperator", args: [operator] });
+await baseClient.waitForTransactionReceipt({ hash: opTx });
+const gasTx = await d.base.sendTransaction({ to: operator, value: OPERATOR_FUND });
+await baseClient.waitForTransactionReceipt({ hash: gasTx });
+console.log(`  ${tryIt}, operated by ${operator}`);
+console.log(`  ${links.baseTx(tryTx)}`);
+console.log(`  It still needs test USDC: send some to ${tryIt}`);
+
 saveDeployment({
   reactive: { chainId: lasna.id, address: reactive, tx: rcTx },
-  hub: { chainId: base.id, address: hub, tx: hubTx },
+  hub: {
+    chainId: base.id, address: hub, tx: hubTx, minAmount: fmt(MIN_AMOUNT, 6), circleFee: formatEther(CIRCLE_FEE),
+  },
+  tryIt: { address: tryIt, tx: tryTx, operator, amount: fmt(TRY_AMOUNT, 6), roundSeconds: Number(TRY_ROUND) },
   setHubTx,
   callbackProxy: REACTIVE.baseCallbackProxy,
   usdc: USDC,

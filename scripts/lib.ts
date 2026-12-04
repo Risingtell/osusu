@@ -34,7 +34,9 @@ export const USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e" as Address;
 export const baseClient = createPublicClient({ chain: base, transport: http(BASE_RPC) }) as PublicClient;
 export const lasnaClient = createPublicClient({ chain: lasna, transport: http() }) as PublicClient;
 
-export const ROLES = ["deployer", "member-ada", "member-bayo", "member-chidi", "member-dayo", "stranger"] as const;
+export const ROLES = [
+  "deployer", "member-ada", "member-bayo", "member-chidi", "member-dayo", "stranger", "operator",
+] as const;
 export type Role = (typeof ROLES)[number];
 
 /** A role's key from keys/<role>.json (gitignored). Keys are never printed. */
@@ -54,7 +56,7 @@ export function wallets(role: Role) {
 }
 
 /** A contract compiled by `forge build`. */
-export function artifact(name: "OsusuHub" | "OsusuReactive") {
+export function artifact(name: "OsusuHub" | "OsusuReactive" | "OsusuTry") {
   const f = path.join(ROOT, "out", `${name}.sol`, `${name}.json`);
   const j = JSON.parse(fs.readFileSync(f, "utf8"));
   return { abi: j.abi as Abi, bytecode: j.bytecode.object as Hex };
@@ -70,7 +72,8 @@ export const erc20 = parseAbi([
 
 export type Deployment = {
   reactive: { chainId: number; address: Address; tx: Hex };
-  hub: { chainId: number; address: Address; tx: Hex };
+  hub: { chainId: number; address: Address; tx: Hex; minAmount: string; circleFee: string };
+  tryIt?: { address: Address; tx: Hex; operator: Address; amount: string; roundSeconds: number };
   setHubTx: Hex;
   callbackProxy: Address;
   usdc: Address;

@@ -171,17 +171,14 @@ $("tryForm").addEventListener("submit", async (e) => {
   const a = $("tryInput").value.trim();
   $("tryLog").innerHTML = "";
   if (!isAddress(a)) { log("That is not a valid address.", "err"); return; }
-  if (!CFG.tryApi) { log("The try-it service is not switched on yet.", "err"); return; }
   $("tryBtn").disabled = true;
   const wait = log("Starting a two-person circle with you first in line…");
   try {
-    const res = await fetch(`${CFG.tryApi}/try`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: a }) });
+    const res = await fetch(`${CFG.tryApi ?? "/api"}/try`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: a }) });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error ?? `the service answered ${res.status}`);
     wait.className = "done";
-    wait.innerHTML = `Circle ${body.circleId} started: ${tx(body.txs.create)}`;
-    log(`Your deposit and round 1 payment were paid for you: ${tx(body.txs.payForYou)}`, "done");
-    log(`The other member paid last: ${tx(body.txs.lastPayment)}`, "done");
+    wait.innerHTML = `Circle ${body.circleId} started in one transaction: your deposit and round 1 payment were paid for you, and the other member paid last. ${tx(body.tx)}`;
     you = a.toLowerCase();
     circleId = body.circleId; closesKey = "";
     history.replaceState(null, "", `?circle=${circleId}#try`);

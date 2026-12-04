@@ -1,0 +1,15 @@
+# One Worker serves the page (web/) and the try-it API (service/worker.ts).
+name = "osusu"
+main = "service/worker.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "web"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[vars]
+USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e"
+TRY_CONTRACT = "0x0000000000000000000000000000000000000000" # written by npm run web after deployment
+# OPERATOR_KEY is a secret: npm run web prints the one command that sets it.
