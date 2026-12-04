@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.29;
 
-import { AbstractPayer } from "@reactive/src/base/AbstractPayer.sol";
-import { IPayable } from "@reactive/src/interfaces/IPayable.sol";
+import {AbstractPayer} from "@reactive/src/base/AbstractPayer.sol";
+import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
 
 interface IERC20Like {
     function transfer(address to, uint256 amount) external returns (bool);
@@ -324,8 +324,7 @@ contract OsusuHub is AbstractPayer {
     }
 
     function _pull(address token, address from, uint256 amount) internal {
-        (bool ok, bytes memory ret) =
-            token.call(abi.encodeCall(IERC20Like.transferFrom, (from, address(this), amount)));
+        (bool ok, bytes memory ret) = token.call(abi.encodeCall(IERC20Like.transferFrom, (from, address(this), amount)));
         if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TransferFailed();
     }
 

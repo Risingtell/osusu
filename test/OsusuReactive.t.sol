@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.29;
 
-import { Test, Vm } from "forge-std/Test.sol";
-import { IReactive } from "@reactive/src/interfaces/IReactive.sol";
-import { IPayable } from "@reactive/src/interfaces/IPayable.sol";
-import { AbstractPayer } from "@reactive/src/base/AbstractPayer.sol";
-import { OsusuHub } from "../src/OsusuHub.sol";
-import { OsusuReactive } from "../src/OsusuReactive.sol";
-import { MockSystem, MockUSDC } from "./Mocks.sol";
+import {Test, Vm} from "forge-std/Test.sol";
+import {IReactive} from "@reactive/src/interfaces/IReactive.sol";
+import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
+import {AbstractPayer} from "@reactive/src/base/AbstractPayer.sol";
+import {OsusuHub} from "../src/OsusuHub.sol";
+import {OsusuReactive} from "../src/OsusuReactive.sol";
+import {MockSystem, MockUSDC} from "./Mocks.sol";
 
 /// @dev Shared wiring: Reactive's system contract stand-in at its real address, and helpers to deliver logs.
 abstract contract ReactiveBase is Test {
@@ -410,7 +410,7 @@ contract FullLoopTest is ReactiveBase {
                 mstore(add(p, 36), sender)
             }
             vm.prank(address(proxy));
-            (bool ok,) = address(hub).call{ gas: q.gasLimit - 130_000 }(p);
+            (bool ok,) = address(hub).call{gas: q.gasLimit - 130_000}(p);
             assertTrue(ok, "callback failed");
             ++n;
         }

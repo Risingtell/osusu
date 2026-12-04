@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.29;
 
-import { Test } from "forge-std/Test.sol";
-import { IPayable } from "@reactive/src/interfaces/IPayable.sol";
-import { AbstractPayer } from "@reactive/src/base/AbstractPayer.sol";
-import { OsusuHub } from "../src/OsusuHub.sol";
-import { MockUSDC, MockSystem } from "./Mocks.sol";
+import {Test} from "forge-std/Test.sol";
+import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
+import {AbstractPayer} from "@reactive/src/base/AbstractPayer.sol";
+import {OsusuHub} from "../src/OsusuHub.sol";
+import {MockUSDC, MockSystem} from "./Mocks.sol";
 
 contract OsusuHubTest is Test {
     uint256 constant USDC = 1e6;

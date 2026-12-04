@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.29;
 
-import { ISystemContract } from "@reactive/src/interfaces/ISystemContract.sol";
-import { IReactive } from "@reactive/src/interfaces/IReactive.sol";
-import { AbstractReactive } from "@reactive/src/base/AbstractReactive.sol";
+import {ISystemContract} from "@reactive/src/interfaces/ISystemContract.sol";
+import {IReactive} from "@reactive/src/interfaces/IReactive.sol";
+import {AbstractReactive} from "@reactive/src/base/AbstractReactive.sol";
 
 /// @title Osusu's automation on Reactive Network
 /// @notice Watches an OsusuHub on another chain and asks it to close a round:
@@ -195,7 +195,7 @@ contract OsusuReactive is AbstractReactive {
             _slot[circleId] = _watched.length;
         }
         watchOf[circleId] =
-            Watch({ round: uint64(round), endsAt: uint64(endsAt), askedAt: 0, tries: 0, allPaid: false, active: true });
+            Watch({round: uint64(round), endsAt: uint64(endsAt), askedAt: 0, tries: 0, allPaid: false, active: true});
         emit Watching(circleId, round, endsAt);
     }
 
@@ -262,8 +262,12 @@ contract OsusuReactive is AbstractReactive {
     function _setClock(uint256 topic) internal {
         uint256 old = cronTopic;
         if (topic == old) return;
-        if (old != 0) SYSTEM.unsubscribe(block.chainid, CRON_SOURCE, old, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
-        if (topic != 0) SYSTEM.subscribe(block.chainid, CRON_SOURCE, topic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        if (old != 0) {
+            SYSTEM.unsubscribe(block.chainid, CRON_SOURCE, old, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        }
+        if (topic != 0) {
+            SYSTEM.subscribe(block.chainid, CRON_SOURCE, topic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        }
         cronTopic = topic;
         emit ClockChanged(old, topic);
     }

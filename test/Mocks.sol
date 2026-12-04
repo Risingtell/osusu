@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.29;
 
-import { ISystemContract } from "@reactive/src/interfaces/ISystemContract.sol";
+import {ISystemContract} from "@reactive/src/interfaces/ISystemContract.sol";
 
 /// @dev A 6-decimal stablecoin like USDC, with a blocklist so a failed payout can be tested.
 contract MockUSDC {
@@ -97,7 +97,7 @@ contract MockSystem {
         return 0;
     }
 
-    receive() external payable { }
+    receive() external payable {}
 
     function requestCount() external view returns (uint256) {
         return _requests.length;
