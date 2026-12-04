@@ -2,11 +2,21 @@
   "name": "osusu",
   "private": true,
   "type": "module",
-  "scripts": {},
+  "scripts": {
+    "build": "forge build",
+    "test": "forge test",
+    "deploy": "forge build && tsx scripts/deploy.ts",
+    "demo": "tsx scripts/demo.ts",
+    "evidence": "tsx scripts/evidence.ts",
+    "verify": "tsx scripts/verify.ts",
+    "typecheck": "tsc"
+  },
   "dependencies": {
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "viem": "^2.58.10"
-  }
+  },
+  "description": "A rotating savings circle on Base Sepolia that closes its own rounds through Reactive Network",
+  "license": "MIT"
 }
