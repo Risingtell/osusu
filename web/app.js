@@ -157,12 +157,22 @@ async function indexedCloses(id) {
   return body.result.map((l) => ({ ...decodeEventLog({ abi: hubAbi, data: l.data, topics: l.topics }), transactionHash: l.transactionHash }));
 }
 
+// The index is asked again only when the circle's round moves on; the RPC covers anything newer in between.
+let indexedCache = { key: "", logs: null };
+async function indexedClosesCached(id) {
+  const key = `${id}:${circle?.round}:${circle?.done}`;
+  if (indexedCache.key === key && indexedCache.logs) return indexedCache.logs;
+  const logs = await indexedCloses(id);
+  indexedCache = { key, logs };
+  return logs;
+}
+
 async function loadCloses(members) {
   const id = BigInt(circleId);
   const shownFor = circleId;
   const latest = await base.getBlockNumber();
   const [indexed, recent] = await Promise.allSettled([
-    indexedCloses(id),
+    indexedClosesCached(id),
     base.getLogs({ address: dep.hub.address, event: hubAbi[5], args: { circleId: id }, fromBlock: latest > RECENT_BLOCKS ? latest - RECENT_BLOCKS : 0n, toBlock: latest }),
   ]);
   if (shownFor !== circleId) return; // the visitor picked another circle meanwhile
