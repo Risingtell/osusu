@@ -1,11 +1,15 @@
 // Osusu's page: reads both chains directly in the browser. Nothing here is served from a database.
-import { createPublicClient, formatUnits, http, isAddress, parseAbi } from "https://esm.sh/viem@2.58.10";
+import { createPublicClient, decodeEventLog, formatUnits, http, isAddress, parseAbi, toEventSelector } from "https://esm.sh/viem@2.58.10";
 
 const CFG = window.OSUSU ?? {};
 const base = createPublicClient({ transport: http(CFG.baseRpc ?? "https://base-sepolia-rpc.publicnode.com") });
 const lasna = createPublicClient({ transport: http(CFG.lasnaRpc ?? "https://lasna-rpc.rnk.dev/") });
 const BASESCAN = "https://sepolia.basescan.org";
 const REACTSCAN = "https://lasna.reactscan.net";
+// Base Sepolia makes a block every 0.2 s, so a public RPC's 49,000-block log window is under 3 hours. The full history
+// of a circle's closes comes from Blockscout's log index; the RPC adds the newest blocks Blockscout may not have yet.
+const LOGS_API = CFG.logsApi ?? "https://base-sepolia.blockscout.com/api";
+const RECENT_BLOCKS = 45_000n;
 
 const hubAbi = parseAbi([
   "function circleCount() view returns (uint256)",
@@ -58,7 +62,7 @@ if (!dep) {
 // ------------------------------------------------------------ the live circle
 let circleId = Number(new URLSearchParams(location.search).get("circle")) || live?.circleId || evidence?.circleId || 0;
 let circle = null;
-let closesKey = "";
+let closesKey = null; // null until the list for this circle has been drawn
 
 async function load() {
   if (!dep) return;
@@ -70,7 +74,15 @@ async function load() {
     base.readContract({ address: hub, abi: hubAbi, functionName: "getCircle", args: [BigInt(circleId)] }),
     base.readContract({ address: hub, abi: hubAbi, functionName: "getMembers", args: [BigInt(circleId)] }),
   ]);
-  if (c.size === 0) { $("circleName").textContent = `No circle ${circleId}`; return; }
+  if (c.size === 0) {
+    circle = null;
+    $("circleName").textContent = `No circle ${circleId}`;
+    for (const id of ["sRound", "sPot", "sClock", "sTaker"]) $(id).textContent = "-";
+    $("members").innerHTML = "";
+    $("closes").innerHTML = `<li class="muted">There is no circle ${circleId} yet.</li>`;
+    closesKey = null;
+    return;
+  }
   const r = c.round;
   const flags = await Promise.all(members.map((m) =>
     r > 0 && !c.done
@@ -133,29 +145,51 @@ async function loadAutomation() {
     : new Date(Number(next) * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 }
 
-async function loadCloses(members) {
-  const latest = await base.getBlockNumber();
-  const logs = await base.getLogs({
-    address: dep.hub.address, event: hubAbi[5], args: { circleId: BigInt(circleId) },
-    fromBlock: latest > 49_000n ? latest - 49_000n : 0n, toBlock: latest,
+const pad32 = (n) => `0x${n.toString(16).padStart(64, "0")}`;
+async function indexedCloses(id) {
+  const q = new URLSearchParams({
+    module: "logs", action: "getLogs", fromBlock: "0", toBlock: "latest", address: dep.hub.address,
+    topic0: toEventSelector(hubAbi[5]), topic1: pad32(id), topic0_1_opr: "and",
   });
+  const res = await fetch(`${LOGS_API}?${q}`);
+  const body = res.ok ? await res.json() : null;
+  if (!body || !Array.isArray(body.result)) throw new Error("log index unavailable");
+  return body.result.map((l) => ({ ...decodeEventLog({ abi: hubAbi, data: l.data, topics: l.topics }), transactionHash: l.transactionHash }));
+}
+
+async function loadCloses(members) {
+  const id = BigInt(circleId);
+  const shownFor = circleId;
+  const latest = await base.getBlockNumber();
+  const [indexed, recent] = await Promise.allSettled([
+    indexedCloses(id),
+    base.getLogs({ address: dep.hub.address, event: hubAbi[5], args: { circleId: id }, fromBlock: latest > RECENT_BLOCKS ? latest - RECENT_BLOCKS : 0n, toBlock: latest }),
+  ]);
+  if (shownFor !== circleId) return; // the visitor picked another circle meanwhile
+  const logs = [...(indexed.value ?? []), ...(recent.value ?? [])];
+  const rows = [];
+  for (const l of logs) {
+    const r = Number(l.args.round);
+    if (!rows.some((x) => x.round === r)) rows.push({ round: r, to: l.args.recipient, pot: l.args.pot, auto: l.args.byReactive, hash: l.transactionHash });
+  }
   const fromEvidence = (evidence?.loops ?? []).filter((l) => l.circleId === circleId);
-  const rows = logs.map((l) => ({ round: Number(l.args.round), to: l.args.recipient, pot: l.args.pot, auto: l.args.byReactive, hash: l.transactionHash }));
   for (const l of fromEvidence) if (!rows.some((x) => x.round === l.round)) rows.push({ round: l.round, to: l.payout.to, pot: BigInt(Math.round(Number(l.payout.amount) * 1e6)), auto: l.callback.byReactive, hash: l.callback.tx });
   rows.sort((a, b) => b.round - a.round);
-  const key = rows.map((x) => x.hash).join();
+  // Without the index, an empty list could be wrong: say so instead of "none".
+  const partial = indexed.status === "rejected";
+  const key = rows.map((x) => x.hash).join() + (partial ? "|partial" : "");
   if (key === closesKey) return;
   closesKey = key;
   $("closes").innerHTML = rows.length ? rows.map((x) => {
     const i = members.findIndex((m) => m.toLowerCase() === x.to.toLowerCase());
     return `<li><span class="mono">Round ${x.round}</span><span>${usd(x.pot)} to ${esc(nameOf(x.to, i))} · ${tx(x.hash)}</span><span class="tag ${x.auto ? "tag--auto" : "tag--hand"}">${x.auto ? "Closed by Reactive" : "Closed by hand"}</span></li>`;
-  }).join("") : `<li class="muted">No round closed yet.</li>`;
+  }).join("") : partial ? `<li class="muted">Could not read this circle's history just now. Trying again…</li>` : `<li class="muted">No round closed yet.</li>`;
 }
 
 $("pickForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const n = Number($("pickInput").value);
-  if (n > 0) { circleId = n; closesKey = ""; history.replaceState(null, "", `?circle=${n}#live`); load(); }
+  if (n > 0) { circleId = n; closesKey = null; history.replaceState(null, "", `?circle=${n}#live`); load(); }
 });
 
 // ------------------------------------------------------------ evidence table
@@ -183,7 +217,7 @@ $("tryForm").addEventListener("submit", async (e) => {
     wait.className = "done";
     wait.innerHTML = `Circle ${body.circleId} started in one transaction: your deposit and round 1 payment were paid for you, and the other member paid last. ${tx(body.tx)}`;
     you = a.toLowerCase();
-    circleId = body.circleId; closesKey = "";
+    circleId = body.circleId; closesKey = null;
     history.replaceState(null, "", `?circle=${circleId}#try`);
     watchTry(BigInt(body.circleId), BigInt(body.fromBlock ?? 0), a);
   } catch (err) {
