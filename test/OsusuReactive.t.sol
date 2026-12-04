@@ -473,7 +473,9 @@ contract FullLoopTest is ReactiveBase {
         usdc = new MockUSDC();
         proxy = new MockSystem();
         // 2. the hub, naming the reactive contract
-        hub = new OsusuHub(IPayable(payable(address(proxy))), address(rc), address(usdc), AMOUNT / 10, FEE);
+        hub = new OsusuHub(
+            IPayable(payable(address(proxy))), address(rc), address(this), address(usdc), AMOUNT / 10, FEE
+        );
         rc.setHub(address(hub)); // 3. point the reactive contract at the hub
         members = [makeAddr("ada"), makeAddr("bayo"), makeAddr("chidi"), makeAddr("dayo")];
         for (uint256 i; i < 4; ++i) {

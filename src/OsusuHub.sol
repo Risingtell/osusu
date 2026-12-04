@@ -42,6 +42,10 @@ contract OsusuHub is AbstractPayer {
     /// @notice The Reactive Network contract whose requests are labelled as automatic in `RoundClosed`. It has no
     /// other power here: anyone may ask for a close, and every close is checked the same way.
     address public immutable REACTIVE;
+    /// @notice The account that deployed `REACTIVE`. Reactive Network's proxy fills the first argument of a callback
+    /// with the requester's ID; depending on the network version that is the reactive contract or the ReactVM of the
+    /// account that deployed it, so either one labels a close as automatic.
+    address public immutable REACTIVE_DEPLOYER;
     /// @notice The one stablecoin every circle in this hub saves in, fixed at deployment.
     address public immutable TOKEN;
     /// @notice The smallest amount a circle may set per round, in token units.
@@ -128,14 +132,21 @@ contract OsusuHub is AbstractPayer {
     /// paid for them from this contract's ETH (send ETH here, or use the proxy's depositTo, to keep callbacks
     /// running). That ETH can only ever pay callback fees.
     /// @param reactive_ The Osusu reactive contract on Reactive Network, used only to label automatic closes.
+    /// @param reactiveDeployer_ The account that deployed it, used the same way.
     /// @param token_ The stablecoin all circles use (Circle's USDC on Base Sepolia).
     /// @param minAmount_ The smallest per-round amount, so a circle cannot be made for a dust amount.
     /// @param circleFee_ ETH paid by each new circle towards its own callbacks.
-    constructor(IPayable callbackProxy_, address reactive_, address token_, uint256 minAmount_, uint256 circleFee_)
-        AbstractPayer(callbackProxy_)
-    {
+    constructor(
+        IPayable callbackProxy_,
+        address reactive_,
+        address reactiveDeployer_,
+        address token_,
+        uint256 minAmount_,
+        uint256 circleFee_
+    ) AbstractPayer(callbackProxy_) {
         if (token_.code.length == 0) revert BadCircle("token is not a contract");
         REACTIVE = reactive_;
+        REACTIVE_DEPLOYER = reactiveDeployer_;
         TOKEN = token_;
         MIN_AMOUNT = minAmount_;
         CIRCLE_FEE = circleFee_;
@@ -236,8 +247,8 @@ contract OsusuHub is AbstractPayer {
 
     /// @notice What Reactive Network calls. Anyone may call it, at any time, any number of times: it closes the
     /// round only when `isReady` is true and otherwise changes nothing, so a repeated, late or stale request is
-    /// harmless. The first argument is the slot Reactive Network fills with the address of the reactive contract
-    /// that asked; it is only used to label the close.
+    /// harmless. The first argument is the slot Reactive Network fills with the ID of whoever asked; it is only used
+    /// to label the close.
     function closeRoundIfReady(address requester, uint256 circleId, uint256 round)
         external
         nonReentrant
@@ -245,7 +256,8 @@ contract OsusuHub is AbstractPayer {
     {
         if (!isReady(circleId, round)) return false;
         bool viaProxy = msg.sender == address(_SERVICE_PROVIDER);
-        _close(circleId, viaProxy ? requester : address(0), viaProxy && requester == REACTIVE);
+        bool ours = requester == REACTIVE || requester == REACTIVE_DEPLOYER;
+        _close(circleId, viaProxy ? requester : address(0), viaProxy && ours);
         return true;
     }
 

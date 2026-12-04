@@ -2,7 +2,7 @@
 // contract at the hub, and funds both sides. Order matters: the hub stores the reactive contract's address at
 // construction, so the reactive contract must exist first.
 //
-//   npm run deploy            (REACT_ETH=0.2 REACTIVE_FUND=8 HUB_FUND=0.002 to change the amounts)
+//   npm run deploy            (REACT_ETH=0.2 REACTIVE_FUND=2.5 HUB_FUND=0.001 to change the amounts)
 import fs from "node:fs";
 import { formatEther, parseAbi, parseEther, parseUnits, type Address, type Hex } from "viem";
 import {
@@ -11,14 +11,14 @@ import {
 } from "./lib.js";
 
 const REACT_ETH = parseEther(process.env.REACT_ETH ?? "0.2"); // Base Sepolia ETH swapped for lREACT (1 ETH = 100)
-const REACTIVE_FUND = parseEther(process.env.REACTIVE_FUND ?? "8"); // lREACT the reactive contract pays fees from
-const HUB_FUND = parseEther(process.env.HUB_FUND ?? "0.002"); // Base Sepolia ETH for callback fees
+const REACTIVE_FUND = parseEther(process.env.REACTIVE_FUND ?? "2.5"); // lREACT the reactive contract pays fees from
+const HUB_FUND = parseEther(process.env.HUB_FUND ?? "0.001"); // Base Sepolia ETH for callback fees
 const MIN_AMOUNT = parseUnits(process.env.MIN_AMOUNT ?? "0.1", 6); // smallest per-round amount, in USDC
 const CIRCLE_FEE = parseEther(process.env.CIRCLE_FEE ?? "0.0001"); // ETH each circle pays towards its callbacks
 const TRY_AMOUNT = parseUnits(process.env.TRY_AMOUNT ?? "0.25", 6); // per-round amount of a try-it circle
 const TRY_ROUND = BigInt(process.env.TRY_ROUND ?? "180"); // seconds per round of a try-it circle
-const TRY_FUND = parseEther(process.env.TRY_FUND ?? "0.003"); // ETH for try-it circle fees (30 tries)
-const OPERATOR_FUND = parseEther(process.env.OPERATOR_FUND ?? "0.003"); // gas for the try-it service
+const TRY_FUND = parseEther(process.env.TRY_FUND ?? "0.002"); // ETH for try-it circle fees (20 tries)
+const OPERATOR_FUND = parseEther(process.env.OPERATOR_FUND ?? "0.0005"); // gas for the try-it service
 
 if (fs.existsSync(DEPLOYMENT_FILE) && !process.argv.includes("--again")) {
   console.error(`Already deployed (${DEPLOYMENT_FILE}). Pass --again to deploy a fresh pair.`);
@@ -72,7 +72,7 @@ const hubArt = artifact("OsusuHub");
 const hubTx = await d.base.deployContract({
   abi: hubArt.abi,
   bytecode: hubArt.bytecode,
-  args: [REACTIVE.baseCallbackProxy, reactive, USDC, MIN_AMOUNT, CIRCLE_FEE],
+  args: [REACTIVE.baseCallbackProxy, reactive, me, USDC, MIN_AMOUNT, CIRCLE_FEE],
 });
 const hubReceipt = await baseClient.waitForTransactionReceipt({ hash: hubTx });
 const hub = hubReceipt.contractAddress as Address;

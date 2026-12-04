@@ -10,7 +10,8 @@
     "evidence": "tsx scripts/evidence.ts",
     "verify": "tsx scripts/verify.ts",
     "typecheck": "tsc",
-    "web": "tsx scripts/web-data.ts"
+    "web": "tsx scripts/web-data.ts",
+    "fund-sepolia": "tsx scripts/fund-from-sepolia.ts"
   },
   "dependencies": {
     "@types/node": "^26.6.11",

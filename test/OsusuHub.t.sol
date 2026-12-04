@@ -18,6 +18,7 @@ contract OsusuHubTest is Test {
     MockSystem proxy; // stands in for Reactive's callback proxy on Base
     OsusuHub hub;
     address reactive = makeAddr("osusu-reactive");
+    address reactiveDeployer = makeAddr("osusu-reactive-deployer");
     address ada = makeAddr("ada");
     address bayo = makeAddr("bayo");
     address chidi = makeAddr("chidi");
@@ -28,7 +29,7 @@ contract OsusuHubTest is Test {
     function setUp() public {
         usdc = new MockUSDC();
         proxy = new MockSystem();
-        hub = new OsusuHub(IPayable(payable(address(proxy))), reactive, address(usdc), MIN, FEE);
+        hub = new OsusuHub(IPayable(payable(address(proxy))), reactive, reactiveDeployer, address(usdc), MIN, FEE);
         members = [ada, bayo, chidi, dayo];
         for (uint256 i; i < members.length; ++i) _fund(members[i], 100 * USDC);
     }
@@ -121,7 +122,7 @@ contract OsusuHubTest is Test {
 
     function test_constructor_refusesATokenThatIsNotAContract() public {
         vm.expectRevert(abi.encodeWithSelector(OsusuHub.BadCircle.selector, "token is not a contract"));
-        new OsusuHub(IPayable(payable(address(proxy))), reactive, ada, MIN, FEE);
+        new OsusuHub(IPayable(payable(address(proxy))), reactive, reactiveDeployer, ada, MIN, FEE);
     }
 
     function test_payingForSomeone_creditsTheMember_andTheirDepositComesBackToThem() public {
@@ -316,6 +317,12 @@ contract OsusuHubTest is Test {
         emit OsusuHub.RoundClosed(id, 3, chidi, 4 * AMOUNT, 4, stranger, address(0), false);
         vm.prank(stranger);
         hub.closeRoundIfReady(reactive, id, 3); // claiming to be Reactive from outside the proxy does not count
+
+        _payAll(id);
+        vm.expectEmit(true, true, true, true, address(hub));
+        emit OsusuHub.RoundClosed(id, 4, dayo, 4 * AMOUNT, 4, address(proxy), reactiveDeployer, true);
+        vm.prank(address(proxy));
+        hub.closeRoundIfReady(reactiveDeployer, id, 4); // a proxy that names the deployer's ReactVM also counts
     }
 
     // ------------------------------------------------------------ late and missed payments

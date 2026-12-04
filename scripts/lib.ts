@@ -27,7 +27,10 @@ export const REACTIVE = {
   cronSource: "0x0000000000000000000000000000000000fffFfF" as Address,
   baseCallbackProxy: "0x476F44b11F5C942c58f4c8E3d0300E5710743585" as Address,
   baseFaucet: "0x2afaFD298b23b62760711756088F75B7409f5967" as Address,
+  sepoliaFaucet: "0x9b9BB25f1A81078C544C829c5EB7822d747Cf434" as Address,
 };
+/** Ethereum Sepolia's L1StandardBridge for Base Sepolia (its otherBridge is 0x42…10 on chain 84532). */
+export const BASE_SEPOLIA_BRIDGE = "0xfd0Bf71F60660E2f608ed56e1659C450eB113120" as Address;
 /** Circle's test USDC on Base Sepolia (6 decimals). */
 export const USDC = "0x036CbD53842c5426634e7929541eC2318f3dCF7e" as Address;
 

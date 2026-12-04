@@ -147,12 +147,14 @@ async function record(name: string, id: bigint, round: bigint, trigger: Loop["tr
 
 // ------------------------------------------------------------ 0. members have gas and USDC
 const perMember = AMOUNT * 5n; // a deposit plus four rounds
-for (let i = 0; i < 4; i++) {
-  const eth = await baseClient.getBalance({ address: addr[i] });
-  if (eth < parseEther("0.0005")) {
-    const h = await deployer.base.sendTransaction({ to: addr[i], value: parseEther("0.001") });
+// Base Sepolia gas is about 0.006 gwei, so 0.0003 ETH pays for hundreds of transactions.
+for (const who of [...addr, stranger.acct.address]) {
+  if ((await baseClient.getBalance({ address: who })) < parseEther("0.0001")) {
+    const h = await deployer.base.sendTransaction({ to: who, value: parseEther("0.0003") });
     await baseClient.waitForTransactionReceipt({ hash: h });
   }
+}
+for (let i = 0; i < 4; i++) {
   const usdc = (await baseClient.readContract({ address: dep.usdc, abi: erc20, functionName: "balanceOf", args: [addr[i]] })) as bigint;
   if (usdc < perMember) await baseSend(deployer as never, "transfer", [addr[i], perMember - usdc], dep.usdc, erc20 as never);
   const allowance = (await baseClient.readContract({ address: dep.usdc, abi: erc20, functionName: "allowance", args: [addr[i], hub] })) as bigint;
