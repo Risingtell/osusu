@@ -9,7 +9,7 @@ on:
 
 jobs:
   check:
-    name: Contracts: format, build and tests
+    name: "Contracts: format, build and tests"
     runs-on: ubuntu-latest
     permissions:
       contents: read
