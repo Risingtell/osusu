@@ -13,7 +13,8 @@
     "web": "tsx scripts/web-data.ts",
     "fund-sepolia": "tsx scripts/fund-from-sepolia.ts",
     "verify-source": "tsx scripts/verify-source.ts",
-    "fund-try": "tsx scripts/fund-try.ts"
+    "fund-try": "tsx scripts/fund-try.ts",
+    "live-circle": "tsx scripts/live-circle.ts"
   },
   "dependencies": {
     "@types/node": "^26.6.11",

@@ -1,0 +1,9 @@
+{
+  "circleId": 2,
+  "hub": "0x6da2939ce9ce0c147f98d402159cc7c002b60f42",
+  "roundSeconds": 604800,
+  "amount": "500000",
+  "created": "0xbd341c016e17bb7047621c4d2915fc34bc7aeb5d84dfb4413c65dcd51a7566c2",
+  "round1Close": "0xc8e047fb75814ec33c5010cfc1a7844a22d2177b4ac0790904a4454535ddec2b",
+  "round2EndsAt": "2026-12-11T15:05:52.000Z"
+}

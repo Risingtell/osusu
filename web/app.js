@@ -35,7 +35,9 @@ const tx = (h, chain = "base") => `<a href="${chain === "base" ? BASESCAN : REAC
 const addrLink = (a, chain = "base") => `<a href="${chain === "base" ? BASESCAN : REACTSCAN}/address/${a}" target="_blank" rel="noopener">${a}</a>`;
 const json = (p) => fetch(p, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
-const [dep, evidence, names] = await Promise.all([json("data/deployment.json"), json("data/evidence.json"), json("data/names.json")]);
+const [dep, evidence, names, live] = await Promise.all([
+  json("data/deployment.json"), json("data/evidence.json"), json("data/names.json"), json("data/live-circle.json"),
+]);
 if (CFG.repo) $("repoLink").href = CFG.repo;
 const label = new Map(Object.entries(names ?? {}).map(([a, n]) => [a.toLowerCase(), n]));
 let you = null;
@@ -53,7 +55,7 @@ if (!dep) {
 }
 
 // ------------------------------------------------------------ the live circle
-let circleId = Number(new URLSearchParams(location.search).get("circle")) || evidence?.circleId || 0;
+let circleId = Number(new URLSearchParams(location.search).get("circle")) || live?.circleId || evidence?.circleId || 0;
 let circle = null;
 let closesKey = "";
 
@@ -127,7 +129,7 @@ async function loadAutomation() {
   const c = circle;
   $("aNext").textContent = c && (c.done || c.round === 0) ? "–"
     : next === 0n ? (c && c.paidCount === c.size ? "already asked" : "on the last payment")
-    : new Date(Number(next) * 1000).toLocaleString();
+    : new Date(Number(next) * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 }
 
 async function loadCloses(members) {

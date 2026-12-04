@@ -9,3 +9,5 @@ SUBMISSION.md
 VIDEO_SCRIPT.md
 PLAN.md
 scratch*/
+.dev.vars
+.wrangler/
