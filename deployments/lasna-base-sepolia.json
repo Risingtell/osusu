@@ -22,5 +22,8 @@
   "setHubTx": "0xfb9b7dbb0c880c8d2484e8e8080b3d4ddce1d0db2b59d97130caf13f878074b2",
   "callbackProxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
   "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-  "deployedAt": "2026-12-04T14:54:35.967Z"
+  "deployedAt": "2026-12-04T14:54:35.967Z",
+  "circles": {
+    "demo-2026-12-04T14:57": 1
+  }
 }

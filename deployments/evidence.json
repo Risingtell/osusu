@@ -1,0 +1,136 @@
+{
+  "hub": "0x6da2939ce9ce0c147f98d402159cc7c002b60f42",
+  "reactive": "0x6da2939ce9ce0c147f98d402159cc7c002b60f42",
+  "loops": [
+    {
+      "name": "Everyone pays: the last payment closes the round",
+      "circleId": 1,
+      "round": 1,
+      "trigger": {
+        "chain": "base-sepolia",
+        "tx": "0xd77757c4ec376bcaa66fd8983999b14933dec054108d8bd5aec9fcf3ff59055e",
+        "what": "Dayo's payment, the last of four",
+        "at": 1796396266
+      },
+      "react": {
+        "chain": "lasna",
+        "tx": "0x556438c9f145bd18a82e1b9c22a8fedd97e61c40de4d764ef70b2498c11bb265",
+        "reason": "AllPaid",
+        "at": 1796396265
+      },
+      "callback": {
+        "chain": "base-sepolia",
+        "tx": "0xb35fd4b1ba7d59da4ca969b916d7e01fa8f18968104beca06529ec30a8412d9a",
+        "at": 1796396267,
+        "closer": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
+        "byReactive": true
+      },
+      "payout": {
+        "to": "0x1E3841541D68779CFE31A61fD38982450e11D941",
+        "name": "Ada",
+        "amount": "2",
+        "logIndex": 4
+      },
+      "secondsFromTriggerToClose": 1
+    },
+    {
+      "name": "Nobody acts: the deadline passes and Reactive's clock closes the round",
+      "circleId": 1,
+      "round": 2,
+      "trigger": {
+        "chain": "base-sepolia",
+        "tx": "0x",
+        "what": "the round's deadline (no transaction)",
+        "at": 1796396447
+      },
+      "react": {
+        "chain": "lasna",
+        "tx": "0xb1f682f7adcdf73e182ecd9571fc0e9efaf0614511469ddd1870ebe460db5e03",
+        "reason": "TimeUp",
+        "at": 1796396546
+      },
+      "callback": {
+        "chain": "base-sepolia",
+        "tx": "0xfaba9653accf214a08113ab13846b363474b06e6e786a3c188ce98f4e4b2b45f",
+        "at": 1796396547,
+        "closer": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
+        "byReactive": true
+      },
+      "payout": {
+        "to": "0x260B5D17eCb2bAe9d6D9Ab2D4794F734CC7dC0E4",
+        "name": "Bayo",
+        "amount": "2",
+        "logIndex": 28
+      },
+      "covered": {
+        "member": "Chidi",
+        "amount": "0.5"
+      },
+      "secondsFromTriggerToClose": 100
+    },
+    {
+      "name": "Automation off: a stranger closes the round, nothing is stuck",
+      "circleId": 1,
+      "round": 3,
+      "trigger": {
+        "chain": "base-sepolia",
+        "tx": "0x51a1def837e5cba5896dd3fc73f526c726514a10241576039fb12318c5288b33",
+        "what": "a wallet outside the circle calls closeRound",
+        "at": 1796396587
+      },
+      "callback": {
+        "chain": "base-sepolia",
+        "tx": "0x51a1def837e5cba5896dd3fc73f526c726514a10241576039fb12318c5288b33",
+        "at": 1796396587,
+        "closer": "0xeF4b8a549f2742305DB501B45E10DE89C6bDB28a",
+        "byReactive": false
+      },
+      "payout": {
+        "to": "0xC23058B24f7C971122E6FC2d8BBe4b7A0589522d",
+        "name": "Chidi",
+        "amount": "2",
+        "logIndex": 2
+      },
+      "secondsFromTriggerToClose": 0
+    },
+    {
+      "name": "The last round: the pot and the deposits go out by themselves",
+      "circleId": 1,
+      "round": 4,
+      "trigger": {
+        "chain": "base-sepolia",
+        "tx": "0x49a3e5d760e3a8140b17d8020897c8e5c407fdb72fdb60b9dd0258f865b23be2",
+        "what": "Dayo's payment, the last of four",
+        "at": 1796396603
+      },
+      "react": {
+        "chain": "lasna",
+        "tx": "0xe234e4852f390945a5c7dfb68588f2ebfd3feae8966c266258b2cc4e73242e41",
+        "reason": "AllPaid",
+        "at": 1796396603
+      },
+      "callback": {
+        "chain": "base-sepolia",
+        "tx": "0x675c98e7dcf201f46aa091587fac58bb40892491f2cc8c5865184ff10a885f56",
+        "at": 1796396605,
+        "closer": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
+        "byReactive": true
+      },
+      "payout": {
+        "to": "0xB619aC9751FaFc09B4C54470FAf57f49477C05eE",
+        "name": "Dayo",
+        "amount": "2",
+        "logIndex": 3
+      },
+      "secondsFromTriggerToClose": 2
+    }
+  ],
+  "manual": {
+    "createCircle": "0xae0306554f8aa212df59033be5827a268b94a11426e17b258db6c701d0a8f9e3",
+    "lastJoinOpensRound1": "0x9f44b0ea716763157c46e8c3b04f5eedb02d51211d3b8c23175a2bf2e7e66f27",
+    "pauseAutomation": "0x4ed88e7193905d149a86cb8f03502a6133dd81a75349540061a20a3f0db72a8a",
+    "strangerClosesRound3": "0x51a1def837e5cba5896dd3fc73f526c726514a10241576039fb12318c5288b33",
+    "resumeAutomation": "0x5431f6481e4e35116901043ac83cdd0511312a9bd45fd9b2593a14853f109f20"
+  },
+  "circleId": 1
+}
