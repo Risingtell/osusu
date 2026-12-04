@@ -246,7 +246,7 @@ async function watchTry(id, fromBlock, who) {
           asked.innerHTML = `Round 1 closed ${l.args.byReactive ? "by Reactive Network" : "by hand"}: ${usd(l.args.pot)} ${mine ? "sent to your wallet" : "paid out"} in ${tx(l.transactionHash)}`;
           log("Round 2 now waits for its deadline. Nobody will pay or press anything; Reactive's clock will close it…");
         } else {
-          log(`Round 2 closed by ${l.args.byReactive ? "Reactive's clock" : "hand"} at the deadline: ${tx(l.transactionHash)}. The circle is complete.`, "done");
+          log(`Round 2 closed by ${l.args.byReactive ? "Reactive's clock" : "hand"} after its deadline: ${tx(l.transactionHash)}. The circle is complete.`, "done");
         }
       }
       cursor = latest + 1n;
