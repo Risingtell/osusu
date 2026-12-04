@@ -58,9 +58,13 @@ export function wallets(role: Role) {
   };
 }
 
-/** A contract compiled by `forge build`. */
+/** A contract compiled by `forge build`, or, without a build, its committed ABI in abi/ (enough to read and verify). */
 export function artifact(name: "OsusuHub" | "OsusuReactive" | "OsusuTry") {
   const f = path.join(ROOT, "out", `${name}.sol`, `${name}.json`);
+  if (!fs.existsSync(f)) {
+    const abi = JSON.parse(fs.readFileSync(path.join(ROOT, "abi", `${name}.json`), "utf8")) as Abi;
+    return { abi, bytecode: "0x" as Hex };
+  }
   const j = JSON.parse(fs.readFileSync(f, "utf8"));
   return { abi: j.abi as Abi, bytecode: j.bytecode.object as Hex };
 }

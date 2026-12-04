@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "forge build",
+    "build": "forge build && npm run abi",
     "test": "forge test",
     "deploy": "forge build && tsx scripts/deploy.ts",
     "demo": "tsx scripts/demo.ts",
@@ -14,7 +14,8 @@
     "fund-sepolia": "tsx scripts/fund-from-sepolia.ts",
     "verify-source": "tsx scripts/verify-source.ts",
     "fund-try": "tsx scripts/fund-try.ts",
-    "live-circle": "tsx scripts/live-circle.ts"
+    "live-circle": "tsx scripts/live-circle.ts",
+    "abi": "node -e \"for (const n of ['OsusuHub','OsusuReactive','OsusuTry']) require('fs').writeFileSync('abi/'+n+'.json', JSON.stringify(require('./out/'+n+'.sol/'+n+'.json').abi, null, 2) + '\n')\""
   },
   "dependencies": {
     "@types/node": "^26.6.11",

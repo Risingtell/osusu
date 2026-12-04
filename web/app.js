@@ -86,8 +86,8 @@ function render() {
   $("circleName").textContent = c.name;
   const r = c.round;
   $("sRound").textContent = c.done ? "Done" : r === 0 ? `Joining ${c.joined}/${c.size}` : `${r} of ${c.size}`;
-  $("sPot").textContent = c.done ? "Paid out" : r === 0 ? "–" : usd(c.amount * BigInt(c.paidCount));
-  $("sTaker").textContent = c.done || r === 0 ? "–" : nameOf(c.members[r - 1], r - 1);
+  $("sPot").textContent = c.done ? "Paid out" : r === 0 ? "-" : usd(c.amount * BigInt(c.paidCount));
+  $("sTaker").textContent = c.done || r === 0 ? "-" : nameOf(c.members[r - 1], r - 1);
   $("members").innerHTML = c.members.map((m, i) => {
     let state, cls;
     if (c.done || i < r - 1) { state = "Took the pot"; cls = "st--took"; }
@@ -108,7 +108,7 @@ function render() {
 function tick() {
   if (!circle) return;
   const c = circle;
-  if (c.done || c.round === 0) { $("sClock").textContent = "–"; return; }
+  if (c.done || c.round === 0) { $("sClock").textContent = "-"; return; }
   if (c.paidCount === c.size) { $("sClock").textContent = "now: all paid"; return; }
   const left = Number(c.endsAt) - Math.floor(Date.now() / 1000);
   if (left <= 0) { $("sClock").textContent = "due: on the next tick"; return; }
@@ -127,7 +127,7 @@ async function loadAutomation() {
   const hex = `0x${topic.toString(16).padStart(64, "0")}`;
   $("aClock").textContent = topic === 0n ? "Off: no round is waiting on a deadline" : CLOCKS[hex] ?? hex;
   const c = circle;
-  $("aNext").textContent = c && (c.done || c.round === 0) ? "–"
+  $("aNext").textContent = c && (c.done || c.round === 0) ? "-"
     : next === 0n ? (c && c.paidCount === c.size ? "already asked" : "on the last payment")
     : new Date(Number(next) * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 }
