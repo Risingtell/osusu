@@ -1,13 +1,15 @@
 // Osusu's page: reads both chains directly in the browser. Nothing here is served from a database.
-import { createPublicClient, decodeEventLog, formatUnits, http, isAddress, parseAbi, toEventSelector } from "https://esm.sh/viem@2.58.10";
+import { createPublicClient, decodeEventLog, formatUnits, getAbiItem, http, isAddress, parseAbi, toEventSelector } from "https://esm.sh/viem@2.58.10";
 
 const CFG = window.OSUSU ?? {};
-const base = createPublicClient({ transport: http(CFG.baseRpc ?? "https://base-sepolia-rpc.publicnode.com") });
-const lasna = createPublicClient({ transport: http(CFG.lasnaRpc ?? "https://lasna-rpc.rnk.dev/") });
+const base = createPublicClient({ transport: http(CFG.baseRpc ?? "https://base-sepolia-rpc.publicnode.com", { timeout: 10_000 }) });
+const lasna = createPublicClient({ transport: http(CFG.lasnaRpc ?? "https://lasna-rpc.rnk.dev/", { timeout: 10_000 }) });
 const BASESCAN = "https://sepolia.basescan.org";
 const REACTSCAN = "https://lasna.reactscan.net";
-// Base Sepolia makes a block every 0.2 s, so a public RPC's 49,000-block log window is under 3 hours. The full history
-// of a circle's closes comes from Blockscout's log index; the RPC adds the newest blocks Blockscout may not have yet.
+// Base Sepolia makes a block every 0.2 s, so most public RPCs' log windows (50,000 blocks at most) hold under 3 hours.
+// A circle's full history of closes comes from a gateway that searches any block range (Tenderly's public one), or
+// failing that from Blockscout's log index; the RPC above adds the newest blocks in case either is behind.
+const historyRpc = createPublicClient({ transport: http(CFG.historyRpc ?? "https://base-sepolia.gateway.tenderly.co", { timeout: 8_000, retryCount: 1 }) });
 const LOGS_API = CFG.logsApi ?? "https://base-sepolia.blockscout.com/api";
 const RECENT_BLOCKS = 45_000n;
 
@@ -25,6 +27,7 @@ const rcAbi = parseAbi([
   "function nextAskAt(uint256) view returns (uint256)",
   "function watched() view returns (uint256[])",
 ]);
+const ROUND_CLOSED = getAbiItem({ abi: hubAbi, name: "RoundClosed" });
 const CLOCKS = {
   "0xb49937fb8970e19fd46d48f7e3fb00d659deac0347f79cd7cb542f0fc1503c70": "every ~2 minutes (Cron100)",
   "0xe20b31294d84c3661ddc8f423abb9c70310d0cf172aa2714ead78029b325e3f4": "every ~17 minutes (Cron1000)",
@@ -35,7 +38,8 @@ const $ = (id) => document.getElementById(id);
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const usd = (v) => `${Number(formatUnits(v, 6)).toLocaleString("en", { maximumFractionDigits: 2 })} USDC`;
-const tx = (h, chain = "base") => `<a href="${chain === "base" ? BASESCAN : REACTSCAN}/tx/${h}" target="_blank" rel="noopener">${short(h)}</a>`;
+const isHash = (h) => typeof h === "string" && /^0x[0-9a-fA-F]{64}$/.test(h);
+const tx = (h, chain = "base") => (isHash(h) ? `<a href="${chain === "base" ? BASESCAN : REACTSCAN}/tx/${h}" target="_blank" rel="noopener">${short(h)}</a>` : "");
 const addrLink = (a, chain = "base") => `<a href="${chain === "base" ? BASESCAN : REACTSCAN}/address/${a}" target="_blank" rel="noopener">${a}</a>`;
 const json = (p) => fetch(p, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
@@ -45,7 +49,7 @@ const [dep, evidence, names, live] = await Promise.all([
 if (CFG.repo) $("repoLink").href = CFG.repo;
 const label = new Map(Object.entries(names ?? {}).map(([a, n]) => [a.toLowerCase(), n]));
 let you = null;
-const nameOf = (a, i) => (you && a.toLowerCase() === you ? "You" : label.get(a.toLowerCase()) ?? `Member ${i + 1}`);
+const nameOf = (a, i) => (you && a.toLowerCase() === you ? "You" : label.get(a.toLowerCase()) ?? (i >= 0 ? `Member ${i + 1}` : short(a)));
 
 if (!dep) {
   $("circleName").textContent = "Not deployed yet";
@@ -64,34 +68,39 @@ let circleId = Number(new URLSearchParams(location.search).get("circle")) || liv
 let circle = null;
 let closesKey = null; // null until the list for this circle has been drawn
 
+// Every await below can outlast a switch to another circle (the pick form, or a new try-it), so each step checks that
+// the circle it read is still the one on screen before drawing anything.
 async function load() {
   if (!dep) return;
   const hub = dep.hub.address;
   if (!circleId) circleId = Number(await base.readContract({ address: hub, abi: hubAbi, functionName: "circleCount" }));
-  if (!circleId) { $("circleName").textContent = "No circle yet"; return; }
-  $("pickInput").value = circleId;
+  const id = circleId;
+  if (!id) { $("circleName").textContent = "No circle yet"; return; }
+  if (document.activeElement !== $("pickInput")) $("pickInput").value = id;
   const [c, members] = await Promise.all([
-    base.readContract({ address: hub, abi: hubAbi, functionName: "getCircle", args: [BigInt(circleId)] }),
-    base.readContract({ address: hub, abi: hubAbi, functionName: "getMembers", args: [BigInt(circleId)] }),
+    base.readContract({ address: hub, abi: hubAbi, functionName: "getCircle", args: [BigInt(id)] }),
+    base.readContract({ address: hub, abi: hubAbi, functionName: "getMembers", args: [BigInt(id)] }),
   ]);
+  if (id !== circleId) return;
   if (c.size === 0) {
     circle = null;
-    $("circleName").textContent = `No circle ${circleId}`;
-    for (const id of ["sRound", "sPot", "sClock", "sTaker"]) $(id).textContent = "-";
+    $("circleName").textContent = `No circle ${id}`;
+    for (const s of ["sRound", "sPot", "sClock", "sTaker", "aNext"]) $(s).textContent = "-";
     $("members").innerHTML = "";
-    $("closes").innerHTML = `<li class="muted">There is no circle ${circleId} yet.</li>`;
+    $("closes").innerHTML = `<li class="muted">There is no circle ${id} yet.</li>`;
     closesKey = null;
     return;
   }
   const r = c.round;
   const flags = await Promise.all(members.map((m) =>
     r > 0 && !c.done
-      ? base.readContract({ address: hub, abi: hubAbi, functionName: "hasPaid", args: [BigInt(circleId), BigInt(r), m] })
-      : base.readContract({ address: hub, abi: hubAbi, functionName: "hasJoined", args: [BigInt(circleId), m] })));
-  circle = { ...c, members, flags };
+      ? base.readContract({ address: hub, abi: hubAbi, functionName: "hasPaid", args: [BigInt(id), BigInt(r), m] })
+      : base.readContract({ address: hub, abi: hubAbi, functionName: "hasJoined", args: [BigInt(id), m] })));
+  if (id !== circleId) return;
+  circle = { ...c, id, members, flags };
   render();
-  loadAutomation().catch(() => {});
-  loadCloses(members).catch(() => {});
+  loadAutomation(id, circle).catch(() => {});
+  loadCloses(id, circle).catch(() => {});
 }
 
 function render() {
@@ -129,77 +138,101 @@ function tick() {
   $("sClock").textContent = d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m ${s}s` : `${m}m ${String(s).padStart(2, "0")}s`;
 }
 
-async function loadAutomation() {
+async function loadAutomation(id, c) {
   const rc = dep.reactive.address;
   const [paused, topic, next] = await Promise.all([
     lasna.readContract({ address: rc, abi: rcAbi, functionName: "paused" }),
     lasna.readContract({ address: rc, abi: rcAbi, functionName: "cronTopic" }),
-    lasna.readContract({ address: rc, abi: rcAbi, functionName: "nextAskAt", args: [BigInt(circleId)] }),
+    lasna.readContract({ address: rc, abi: rcAbi, functionName: "nextAskAt", args: [BigInt(id)] }),
   ]);
+  if (id !== circleId) return;
   $("aState").innerHTML = paused ? `<span class="dot dot--off"></span>Switched off: anyone can close a ready round` : `<span class="dot"></span>Watching the hub`;
   const hex = `0x${topic.toString(16).padStart(64, "0")}`;
   $("aClock").textContent = topic === 0n ? "Off: no round is waiting on a deadline" : CLOCKS[hex] ?? hex;
-  const c = circle;
-  $("aNext").textContent = c && (c.done || c.round === 0) ? "-"
-    : next === 0n ? (c && c.paidCount === c.size ? "already asked" : "on the last payment")
+  $("aNext").textContent = c.done || c.round === 0 ? "-"
+    : next === 0n ? (c.paidCount === c.size ? "already asked" : "on the last payment")
     : new Date(Number(next) * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 }
 
+// ------------------------------------------------------------ rounds closed
+const HUB_FROM = BigInt(dep?.hub?.block ?? 0); // no closes exist before the hub was deployed
 const pad32 = (n) => `0x${n.toString(16).padStart(64, "0")}`;
+const closedRounds = (c) => (c.done ? c.size : Math.max(c.round - 1, 0)); // how many closes the chain says exist
+
+// Blockscout's Etherscan-style log index: the second source, used only when the gateway fails.
 async function indexedCloses(id) {
   const q = new URLSearchParams({
-    module: "logs", action: "getLogs", fromBlock: "0", toBlock: "latest", address: dep.hub.address,
-    topic0: toEventSelector(hubAbi[5]), topic1: pad32(id), topic0_1_opr: "and",
+    module: "logs", action: "getLogs", fromBlock: String(HUB_FROM), toBlock: "latest", address: dep.hub.address,
+    topic0: toEventSelector(ROUND_CLOSED), topic1: pad32(id), topic0_1_opr: "and",
   });
-  const res = await fetch(`${LOGS_API}?${q}`);
+  const res = await fetch(`${LOGS_API}?${q}`, { signal: AbortSignal.timeout(8_000) });
   const body = res.ok ? await res.json() : null;
-  if (!body || !Array.isArray(body.result)) throw new Error("log index unavailable");
-  return body.result.map((l) => ({ ...decodeEventLog({ abi: hubAbi, data: l.data, topics: l.topics }), transactionHash: l.transactionHash }));
+  // status "0" is also how it reports an error, so an empty answer counts only when it says there are no logs.
+  if (!body || !Array.isArray(body.result) || !(body.status === "1" || /no logs/i.test(body.message ?? ""))) throw new Error("log index unavailable");
+  return body.result.map((l) => ({ ...decodeEventLog({ abi: [ROUND_CLOSED], data: l.data, topics: l.topics }), transactionHash: l.transactionHash }));
 }
 
-// The index is asked again only when the circle's round moves on; the RPC covers anything newer in between.
-let indexedCache = { key: "", logs: null };
-async function indexedClosesCached(id) {
-  const key = `${id}:${circle?.round}:${circle?.done}`;
-  if (indexedCache.key === key && indexedCache.logs) return indexedCache.logs;
-  const logs = await indexedCloses(id);
-  indexedCache = { key, logs };
-  return logs;
-}
-
-async function loadCloses(members) {
-  const id = BigInt(circleId);
-  const shownFor = circleId;
-  const latest = await base.getBlockNumber();
-  const [indexed, recent] = await Promise.allSettled([
-    indexedClosesCached(id),
-    base.getLogs({ address: dep.hub.address, event: hubAbi[5], args: { circleId: id }, fromBlock: latest > RECENT_BLOCKS ? latest - RECENT_BLOCKS : 0n, toBlock: latest }),
-  ]);
-  if (shownFor !== circleId) return; // the visitor picked another circle meanwhile
-  const logs = [...(indexed.value ?? []), ...(recent.value ?? [])];
-  const rows = [];
-  for (const l of logs) {
-    const r = Number(l.args.round);
-    if (!rows.some((x) => x.round === r)) rows.push({ round: r, to: l.args.recipient, pot: l.args.pot, auto: l.args.byReactive, hash: l.transactionHash });
+async function fullHistory(id) {
+  try {
+    return await historyRpc.getLogs({ address: dep.hub.address, event: ROUND_CLOSED, args: { circleId: id }, fromBlock: HUB_FROM, toBlock: "latest", strict: true });
+  } catch {
+    return await indexedCloses(id);
   }
-  const fromEvidence = (evidence?.loops ?? []).filter((l) => l.circleId === circleId);
-  for (const l of fromEvidence) if (!rows.some((x) => x.round === l.round)) rows.push({ round: l.round, to: l.payout.to, pot: BigInt(Math.round(Number(l.payout.amount) * 1e6)), auto: l.callback.byReactive, hash: l.callback.tx });
+}
+
+// Asked once per round of each circle, and never twice at the same time. An answer that misses a close the chain
+// says has happened is not kept, so the next refresh asks again; after a failure the sources rest for 30 s.
+const histCache = new Map(); // circle id -> { key, answer }
+let histRestUntil = 0;
+function historyFor(id, c) {
+  const key = `${c.round}:${c.done}`;
+  const hit = histCache.get(id);
+  if (hit && hit.key === key) return hit.answer;
+  if (Date.now() < histRestUntil) return Promise.reject(new Error("history sources resting"));
+  const entry = { key, answer: fullHistory(BigInt(id)) };
+  histCache.set(id, entry);
+  entry.answer.then(
+    (logs) => { if (logs.length < closedRounds(c) && histCache.get(id) === entry) histCache.delete(id); },
+    () => { histRestUntil = Date.now() + 30_000; if (histCache.get(id) === entry) histCache.delete(id); },
+  );
+  return entry.answer;
+}
+
+async function loadCloses(id, c) {
+  const [full, recent] = await Promise.allSettled([
+    historyFor(id, c),
+    base.getBlockNumber().then((latest) => base.getLogs({
+      address: dep.hub.address, event: ROUND_CLOSED, args: { circleId: BigInt(id) },
+      fromBlock: latest > RECENT_BLOCKS ? latest - RECENT_BLOCKS : 0n, toBlock: latest,
+    })),
+  ]);
+  if (id !== circleId) return; // the visitor picked another circle meanwhile
+  const rows = [];
+  for (const l of [...(full.value ?? []), ...(recent.value ?? [])]) {
+    const r = Number(l.args.round);
+    if (!isHash(l.transactionHash) || rows.some((x) => x.round === r)) continue;
+    rows.push({ round: r, to: l.args.recipient, pot: l.args.pot, auto: l.args.byReactive, hash: l.transactionHash });
+  }
+  for (const l of (evidence?.loops ?? []).filter((e) => e.circleId === id)) {
+    if (!rows.some((x) => x.round === l.round)) rows.push({ round: l.round, to: l.payout.to, pot: BigInt(Math.round(Number(l.payout.amount) * 1e6)), auto: l.callback.byReactive, hash: l.callback.tx });
+  }
   rows.sort((a, b) => b.round - a.round);
-  // Without the index, an empty list could be wrong: say so instead of "none".
-  const partial = indexed.status === "rejected";
-  const key = rows.map((x) => x.hash).join() + (partial ? "|partial" : "");
+  const missing = rows.length < closedRounds(c); // a source failed: say so rather than show a short list as whole
+  const key = `${id}|${rows.map((x) => x.hash).join()}|${missing}`;
   if (key === closesKey) return;
   closesKey = key;
-  $("closes").innerHTML = rows.length ? rows.map((x) => {
-    const i = members.findIndex((m) => m.toLowerCase() === x.to.toLowerCase());
+  const items = rows.map((x) => {
+    const i = c.members.findIndex((m) => m.toLowerCase() === x.to.toLowerCase());
     return `<li><span class="mono">Round ${x.round}</span><span>${usd(x.pot)} to ${esc(nameOf(x.to, i))} · ${tx(x.hash)}</span><span class="tag ${x.auto ? "tag--auto" : "tag--hand"}">${x.auto ? "Closed by Reactive" : "Closed by hand"}</span></li>`;
-  }).join("") : partial ? `<li class="muted">Could not read this circle's history just now. Trying again…</li>` : `<li class="muted">No round closed yet.</li>`;
+  });
+  if (missing) items.push(`<li class="muted">${rows.length ? "Earlier rounds" : "This circle's closed rounds"} could not be read just now. Trying again…</li>`);
+  $("closes").innerHTML = items.length ? items.join("") : `<li class="muted">No round closed yet.</li>`;
 }
 
 $("pickForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const n = Number($("pickInput").value);
-  if (n > 0) { circleId = n; closesKey = null; history.replaceState(null, "", `?circle=${n}#live`); load(); }
+  if (Number.isInteger(n) && n > 0) { circleId = n; closesKey = null; history.replaceState(null, "", `?circle=${n}#live`); load().catch(() => {}); }
 });
 
 // ------------------------------------------------------------ evidence table
@@ -227,7 +260,7 @@ $("tryForm").addEventListener("submit", async (e) => {
     wait.className = "done";
     wait.innerHTML = `Circle ${body.circleId} started in one transaction: your deposit and round 1 payment were paid for you, and the other member paid last. ${tx(body.tx)}`;
     you = a.toLowerCase();
-    circleId = body.circleId; closesKey = null;
+    circleId = Number(body.circleId); closesKey = null;
     history.replaceState(null, "", `?circle=${circleId}#try`);
     watchTry(BigInt(body.circleId), BigInt(body.fromBlock ?? 0), a);
   } catch (err) {
@@ -245,10 +278,10 @@ async function watchTry(id, fromBlock, who) {
     await new Promise((r) => setTimeout(r, 3000));
     try {
       const latest = await base.getBlockNumber();
-      const logs = await base.getLogs({ address: dep.hub.address, event: hubAbi[5], args: { circleId: id }, fromBlock: cursor, toBlock: latest });
+      const logs = await base.getLogs({ address: dep.hub.address, event: ROUND_CLOSED, args: { circleId: id }, fromBlock: cursor, toBlock: latest });
       for (const l of logs) {
         const r = Number(l.args.round);
-        if (seen.has(r)) continue;
+        if (seen.has(r) || !isHash(l.transactionHash)) continue;
         seen.add(r);
         const mine = l.args.recipient.toLowerCase() === who.toLowerCase();
         if (r === 1) {
@@ -260,13 +293,14 @@ async function watchTry(id, fromBlock, who) {
         }
       }
       cursor = latest + 1n;
-      load();
+      load().catch(() => {});
     } catch { /* try again on the next pass */ }
   }
   $("tryBtn").disabled = false;
 }
 
 // ------------------------------------------------------------ refresh
-await load();
+// A failed first read must not stop the refresh below from starting.
+await load().catch(() => {});
 setInterval(tick, 1000);
 setInterval(() => load().catch(() => {}), 6000);

@@ -124,7 +124,8 @@ saveDeployment({
   deployer: me,
   reactive: { chainId: lasna.id, address: reactive, tx: rcTx },
   hub: {
-    chainId: base.id, address: hub, tx: hubTx, minAmount: fmt(MIN_AMOUNT, 6), circleFee: formatEther(CIRCLE_FEE),
+    chainId: base.id, address: hub, tx: hubTx, block: Number(hubReceipt.blockNumber), minAmount: fmt(MIN_AMOUNT, 6),
+    circleFee: formatEther(CIRCLE_FEE),
   },
   tryIt: { address: tryIt, tx: tryTx, operator, amount: fmt(TRY_AMOUNT, 6), roundSeconds: Number(TRY_ROUND) },
   setHubTx,

@@ -9,6 +9,7 @@
     "chainId": 84532,
     "address": "0x6da2939ce9ce0c147f98d402159cc7c002b60f42",
     "tx": "0xec23f8f9b016f244ae4cc7a4a7b7e68674ccfb4e12a95312f22addfadc451586",
+    "block": 67371013,
     "minAmount": "0.1",
     "circleFee": "0.0001"
   },
