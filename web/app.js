@@ -50,6 +50,7 @@ if (!dep) {
     `OsusuHub (Base Sepolia) ${addrLink(dep.hub.address)}`,
     `OsusuReactive (Reactive Lasna) ${addrLink(dep.reactive.address, "lasna")}`,
     `Callback proxy (Reactive's) ${addrLink(dep.callbackProxy)}`,
+    ...(dep.tryIt ? [`OsusuTry, the try-it helper (Base Sepolia) ${addrLink(dep.tryIt.address)}`] : []),
     `USDC (Circle's test USDC) ${addrLink(dep.usdc)}`,
   ].map((l) => `<li>${l}</li>`).join("");
 }

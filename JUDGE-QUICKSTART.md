@@ -8,7 +8,7 @@ Three ways to check Osusu, from one minute to ten. None needs a wallet signature
 2. Paste any Base Sepolia address you control and press **Start my circle**.
 3. Watch the log:
    - **Within seconds**, a two-person circle starts with you first in line. Your deposit and payment are paid for you, and the other member pays last.
-   - **Seconds later**, Reactive Network closes round 1 and **0.5 test USDC arrives in your wallet**. The log links the callback transaction; on Basescan its sender is Reactive's callback proxy, `0x476F44b1…3585`.
+   - **Seconds later**, Reactive Network closes round 1 and **0.5 test USDC arrives in your wallet**. The log links the callback transaction; on Basescan it is a call to Reactive's callback proxy, `0x476F44b1…3585`, which calls the hub.
    - **About 4 minutes later**, round 2 closes by itself at its deadline. Nobody pays and nobody presses anything: Reactive's clock asks for the close.
 
 What it proves: a payout you did not sign for, arriving in your own wallet, from a round that Reactive Network closed.
