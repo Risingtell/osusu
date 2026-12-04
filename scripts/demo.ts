@@ -12,7 +12,7 @@ import {
   decodeEventLog, formatUnits, parseEther, parseUnits, type Address, type Hex, type Log, type TransactionReceipt,
 } from "viem";
 import {
-  artifact, baseClient, erc20, fmt, lasnaClient, links, loadDeployment, ROOT, saveDeployment, sleep, wallets,
+  artifact, baseClient, erc20, fmt, lasnaClient, links, loadDeployment, logsBetween, ROOT, saveDeployment, sleep, wallets,
   type Role,
 } from "./lib.js";
 
@@ -72,7 +72,7 @@ function hubEvents(logs: Log[]) {
 async function waitForClose(id: bigint, round: bigint, fromBlock: bigint, timeoutSec: number) {
   const until = Date.now() + timeoutSec * 1000;
   while (Date.now() < until) {
-    const logs = await baseClient.getLogs({ address: hub, fromBlock, toBlock: "latest" });
+    const logs = await logsBetween(baseClient, hub, fromBlock);
     const closed = hubEvents(logs).find(
       (e) => e.eventName === "RoundClosed" && (e.args as any).circleId === id && (e.args as any).round === round,
     );
@@ -88,7 +88,7 @@ async function waitForClose(id: bigint, round: bigint, fromBlock: bigint, timeou
 /** The Lasna transaction in which the reactive contract asked for this round's close. */
 async function findAsk(id: bigint, round: bigint, fromBlock: bigint) {
   for (let i = 0; i < 40; i++) {
-    const logs = await lasnaClient.getLogs({ address: rc, fromBlock, toBlock: "latest" });
+    const logs = await logsBetween(lasnaClient, rc, fromBlock);
     for (const l of logs) {
       try {
         const e = decodeEventLog({ abi: rcAbi, data: l.data, topics: l.topics });

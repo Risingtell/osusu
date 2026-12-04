@@ -18,7 +18,8 @@ export const lasna = defineChain({
   blockExplorers: { default: { name: "Reactscan", url: "https://lasna.reactscan.net" } },
 });
 export const base = baseSepolia;
-export const BASE_RPC = process.env.BASE_SEPOLIA_RPC ?? "https://sepolia.base.org";
+// publicnode answers log queries over 50,000 blocks; sepolia.base.org stops at 200 (40 seconds of Base Sepolia).
+export const BASE_RPC = process.env.BASE_SEPOLIA_RPC ?? "https://base-sepolia-rpc.publicnode.com";
 
 /** Reactive Network's fixed addresses, from dev.reactive.network (checked on chain 4 Dec 2026). */
 export const REACTIVE = {
@@ -101,3 +102,14 @@ export const fmt = (wei: bigint, decimals = 18, places = 6) => {
   const s = (Number(wei) / 10 ** decimals).toFixed(places);
   return s.replace(/\.?0+$/, "") || "0";
 };
+
+/** getLogs over any span, in pieces small enough for public RPCs. */
+export async function logsBetween(client: PublicClient, address: Address, fromBlock: bigint, toBlock?: bigint, step = 9_000n) {
+  const end = toBlock ?? (await client.getBlockNumber());
+  const out = [];
+  for (let from = fromBlock; from <= end; from += step + 1n) {
+    const to = from + step > end ? end : from + step;
+    out.push(...(await client.getLogs({ address, fromBlock: from, toBlock: to })));
+  }
+  return out;
+}

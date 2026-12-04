@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Osusu: the savings circle that closes itself</title>
+  <meta name="description" content="A rotating savings circle on Base Sepolia. Reactive Network closes each round the moment the last member pays, or when time is up. The contract decides; the automation can only ask.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23F2B705'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23000' stroke-width='7'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap bar__in">
+      <a class="brand" href="#top"><span class="brand__mark" aria-hidden="true"></span>Osusu</a>
+      <nav>
+        <a href="#live">Live circle</a>
+        <a href="#how">How it works</a>
+        <a href="#try">Try it</a>
+        <a href="#evidence">Evidence</a>
+        <a id="repoLink" href="https://github.com/" target="_blank" rel="noopener">Code</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="band band--gold hero">
+      <div class="pat pat--rings" aria-hidden="true"></div>
+      <div class="wrap hero__in">
+        <p class="eyebrow eyebrow--onGold">Reactive Omni Buildathon · Set It and Forget It</p>
+        <h1 class="h-xl">The savings circle<br>that closes itself</h1>
+        <p class="lede">Four people each pay in every round and one of them takes the whole pot, in turn, until everyone has had theirs. In Nigeria this is <em>osusu</em>, <em>ajo</em> or <em>esusu</em>. Here nobody holds the book: the round closes the moment the last member pays, or when its time is up, and the pot goes straight to the member whose turn it is.</p>
+        <div class="cta">
+          <a class="btn btn--dark" href="#try">Get paid by a circle</a>
+          <a class="btn" href="#live">Watch the live circle</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="live" class="band band--black">
+      <div class="wrap">
+        <div class="live__head">
+          <div>
+            <p class="eyebrow eyebrow--onDark">Live from Base Sepolia and Reactive Lasna</p>
+            <h2 class="h-lg" id="circleName">Loading the circle…</h2>
+          </div>
+          <form class="pick" id="pickForm">
+            <label for="pickInput">Circle</label>
+            <input id="pickInput" class="mono" inputmode="numeric" autocomplete="off" size="4">
+            <button class="btn btn--small" type="submit">Show</button>
+          </form>
+        </div>
+
+        <div class="stats" id="stats">
+          <div class="stat"><span class="stat__k">Round</span><span class="stat__v mono" id="sRound">–</span></div>
+          <div class="stat"><span class="stat__k">Pot so far</span><span class="stat__v mono" id="sPot">–</span></div>
+          <div class="stat"><span class="stat__k">Closes by itself in</span><span class="stat__v mono" id="sClock">–</span></div>
+          <div class="stat"><span class="stat__k">Takes this pot</span><span class="stat__v" id="sTaker">–</span></div>
+        </div>
+
+        <div class="members" id="members"></div>
+
+        <div class="auto" id="auto">
+          <div class="auto__cell">
+            <span class="stat__k">Automation</span>
+            <span id="aState">–</span>
+          </div>
+          <div class="auto__cell">
+            <span class="stat__k">Reactive's clock</span>
+            <span id="aClock">–</span>
+          </div>
+          <div class="auto__cell">
+            <span class="stat__k">Next request for this circle</span>
+            <span id="aNext">–</span>
+          </div>
+        </div>
+
+        <div class="closes">
+          <p class="eyebrow eyebrow--onDark">Rounds closed in this circle</p>
+          <ol id="closes" class="closes__list"><li class="muted">Looking…</li></ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="band band--paper">
+      <div class="wrap">
+        <p class="eyebrow">How it works</p>
+        <h2 class="h-lg">Reactive asks.<br><span class="hl">The contract decides.</span></h2>
+        <div class="steps">
+          <article class="step">
+            <span class="step__n mono">01 · Base Sepolia</span>
+            <h3 class="h-sm">The last member pays</h3>
+            <p>Each payment goes into <code>OsusuHub</code>, which emits <code>Paid</code> with the count so far and the round's deadline.</p>
+          </article>
+          <article class="step">
+            <span class="step__n mono">02 · Reactive Lasna</span>
+            <h3 class="h-sm">Reactive sees it and asks</h3>
+            <p><code>OsusuReactive</code> is subscribed to the hub's events. When the count reaches the circle's size, its <code>react()</code> requests a callback. When a deadline passes, Reactive's clock does the same.</p>
+          </article>
+          <article class="step">
+            <span class="step__n mono">03 · Base Sepolia</span>
+            <h3 class="h-sm">A poke, not a payout</h3>
+            <p>Reactive's callback proxy calls <code>closeRoundIfReady(circle, round)</code>. Anyone may call it. It closes the round only if the hub's own storage says everyone has paid or time is up; otherwise it does nothing.</p>
+          </article>
+          <article class="step">
+            <span class="step__n mono">04 · Base Sepolia</span>
+            <h3 class="h-sm">The pot moves</h3>
+            <p>USDC goes to the member whose turn it is, in the same transaction. A missed payment is covered from that member's deposit, and the next round opens.</p>
+          </article>
+        </div>
+        <div class="facts">
+          <p><strong>No owner, no withdraw, no upgrade.</strong> The hub has no admin. The automation holds no money and no keys, and has no power except to ask.</p>
+          <p><strong>If Reactive stops, nothing is stuck.</strong> Anyone can close a ready round by calling <code>closeRound</code>. Members can still pay.</p>
+          <p><strong>Its clock sleeps.</strong> Clock ticks are billed whether or not they do anything, so the automation listens to a 3-hour clock while a deadline is days away, and a 2-minute clock only in the last half hour.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="try" class="band band--white">
+      <div class="wrap try">
+        <div>
+          <p class="eyebrow">Try it with your own wallet</p>
+          <h2 class="h-lg">Get paid by<br>a circle</h2>
+          <p class="lede">Paste a Base Sepolia address. A two-person circle starts with you first in line, and your deposit and payment are paid for you. Watch Reactive close round 1 seconds after the last payment and send test USDC to your wallet. Round 2 then closes by itself at its deadline, with nobody acting.</p>
+          <p class="small">No signature and no wallet connection: you only receive. Test USDC on Base Sepolia, worth nothing.</p>
+        </div>
+        <div class="tryBox">
+          <form id="tryForm">
+            <label for="tryInput">Your Base Sepolia address</label>
+            <input id="tryInput" class="mono" placeholder="0x…" autocomplete="off" spellcheck="false">
+            <button class="btn btn--dark" type="submit" id="tryBtn">Start my circle</button>
+          </form>
+          <ol class="tryLog" id="tryLog"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="evidence" class="band band--paper">
+      <div class="wrap">
+        <p class="eyebrow">Evidence, on chain</p>
+        <h2 class="h-md">One circle, four rounds, every hash a link</h2>
+        <div class="tableWrap"><table class="ev" id="evTable"><tbody><tr><td class="muted">Loading…</td></tr></tbody></table></div>
+        <p class="small">Check all of it yourself with <code>npm run verify</code>, which reads only the two chains.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="band band--black foot">
+    <div class="wrap foot__in" id="contracts">
+      <div>
+        <p class="eyebrow eyebrow--onDark">Contracts</p>
+        <ul class="mono small" id="contractList"></ul>
+      </div>
+      <p class="small muted">Built for the Reactive Omni Buildathon. Testnet only: Base Sepolia and Reactive Lasna.</p>
+    </div>
+  </footer>
+
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

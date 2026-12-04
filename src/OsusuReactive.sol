@@ -39,6 +39,13 @@ contract OsusuReactive is AbstractReactive {
     /// @notice Rounds watched for the clock at once, and requests sent per tick: bounds on one reactive transaction.
     uint256 public constant MAX_WATCHED = 20;
     uint256 public constant MAX_ASKS_PER_TICK = 4;
+    /// @notice A tick stops asking when less gas than this is left, so it never runs into the 900,000 gas cap.
+    uint256 public constant MIN_GAS_TO_ASK = 300_000;
+    /// @notice Requests for a round before this contract stops asking about it. The round can still be closed by
+    /// its last payment's request or by anyone on the hub.
+    uint8 public constant MAX_TRIES = 8;
+    /// @notice Seconds past a deadline before asking, so a request never reaches the hub just before the deadline.
+    uint256 public constant GRACE_SECONDS = 15;
 
     enum Reason {
         AllPaid,
@@ -52,7 +59,8 @@ contract OsusuReactive is AbstractReactive {
         uint64 askedAt;
         uint8 tries;
         bool allPaid;
-        bool active;
+        bool active; // in the watch list
+        bool closed; // the hub reported this round closed
     }
 
     uint256 public immutable HUB_CHAIN_ID;
@@ -70,6 +78,8 @@ contract OsusuReactive is AbstractReactive {
     event Watching(uint256 indexed circleId, uint256 indexed round, uint256 endsAt);
     event Unwatched(uint256 indexed circleId, uint256 indexed round);
     event WatchListFull(uint256 indexed circleId, uint256 indexed round);
+    event Evicted(uint256 indexed circleId, uint256 indexed round);
+    event GaveUp(uint256 indexed circleId, uint256 indexed round);
     event Asked(uint256 indexed circleId, uint256 indexed round, Reason reason);
     event ClockChanged(uint256 from, uint256 to);
     event Paused();
@@ -98,7 +108,7 @@ contract OsusuReactive is AbstractReactive {
         if (hub != address(0)) revert HubAlreadySet();
         if (hub_ == address(0)) revert NoHub();
         hub = hub_;
-        _subscribeHub();
+        if (!paused) _subscribeHub();
         emit HubSet(HUB_CHAIN_ID, hub_);
     }
 
@@ -141,8 +151,9 @@ contract OsusuReactive is AbstractReactive {
             if (log_.topic0 == PAID_TOPIC) {
                 (uint256 paidCount, uint256 size, uint256 endsAt) = abi.decode(log_.data, (uint256, uint256, uint256));
                 _note(circleId, round, endsAt);
-                if (paidCount == size) {
-                    Watch storage w = watchOf[circleId];
+                Watch storage w = watchOf[circleId];
+                // Ask when the last payment lands, unless the event is for a round already known to be over.
+                if (paidCount == size && round >= w.round && !(round == w.round && w.closed)) {
                     if (w.round == round) w.allPaid = true;
                     _ask(circleId, round, Reason.AllPaid);
                 }
@@ -150,7 +161,13 @@ contract OsusuReactive is AbstractReactive {
                 _note(circleId, round, abi.decode(log_.data, (uint256)));
             } else if (log_.topic0 == ROUND_CLOSED_TOPIC) {
                 Watch storage w = watchOf[circleId];
-                if (w.round == round && w.active) _unwatch(circleId);
+                // A close for the watched round, or a later one (its open was missed), ends the watch. Remembering
+                // the round as closed makes late events for it harmless.
+                if (round >= w.round) {
+                    if (w.active) _unwatch(circleId);
+                    w.round = uint64(round);
+                    w.closed = true;
+                }
             } else {
                 return;
             }
@@ -170,7 +187,7 @@ contract OsusuReactive is AbstractReactive {
     function nextAskAt(uint256 circleId) public view returns (uint256) {
         Watch storage w = watchOf[circleId];
         if (!w.active) return 0;
-        uint256 due = w.allPaid ? 0 : w.endsAt;
+        uint256 due = w.allPaid ? 0 : w.endsAt + GRACE_SECONDS;
         if (w.askedAt != 0) {
             uint256 wait = RETRY_SECONDS << (w.tries > 10 ? 10 : w.tries - 1);
             if (wait > MAX_RETRY_SECONDS) wait = MAX_RETRY_SECONDS;
@@ -188,15 +205,40 @@ contract OsusuReactive is AbstractReactive {
         if (round <= w.round) return;
         if (_slot[circleId] == 0) {
             if (_watched.length >= MAX_WATCHED) {
-                emit WatchListFull(circleId, round);
-                return;
+                // The watch due last makes way for a round due sooner, so nobody can crowd out near deadlines by
+                // opening many far-off rounds.
+                (uint256 victim, uint256 latest) = _dueLast();
+                if (endsAt + GRACE_SECONDS >= latest) {
+                    emit WatchListFull(circleId, round);
+                    return;
+                }
+                emit Evicted(victim, watchOf[victim].round);
+                _unwatch(victim);
             }
             _watched.push(circleId);
             _slot[circleId] = _watched.length;
         }
-        watchOf[circleId] =
-            Watch({round: uint64(round), endsAt: uint64(endsAt), askedAt: 0, tries: 0, allPaid: false, active: true});
+        watchOf[circleId] = Watch({
+            round: uint64(round),
+            endsAt: uint64(endsAt),
+            askedAt: 0,
+            tries: 0,
+            allPaid: false,
+            active: true,
+            closed: false
+        });
         emit Watching(circleId, round, endsAt);
+    }
+
+    function _dueLast() internal view returns (uint256 victim, uint256 latest) {
+        uint256 n = _watched.length;
+        for (uint256 i; i < n; ++i) {
+            uint256 due = nextAskAt(_watched[i]);
+            if (due >= latest) {
+                latest = due;
+                victim = _watched[i];
+            }
+        }
     }
 
     function _unwatch(uint256 circleId) internal {
@@ -213,13 +255,22 @@ contract OsusuReactive is AbstractReactive {
 
     function _onTick() internal {
         uint256 asks;
-        uint256 n = _watched.length;
-        for (uint256 i; i < n && asks < MAX_ASKS_PER_TICK; ++i) {
+        uint256 i;
+        while (i < _watched.length && asks < MAX_ASKS_PER_TICK && gasleft() >= MIN_GAS_TO_ASK) {
             uint256 circleId = _watched[i];
+            if (block.timestamp < nextAskAt(circleId)) {
+                ++i; // not all paid and time not up, or asked recently
+                continue;
+            }
             Watch storage w = watchOf[circleId];
-            if (block.timestamp < nextAskAt(circleId)) continue; // not all paid and time not up, or asked recently
+            if (w.tries >= MAX_TRIES) {
+                emit GaveUp(circleId, w.round);
+                _unwatch(circleId); // the last watch moves into slot i, so i stays
+                continue;
+            }
             _ask(circleId, w.round, w.askedAt != 0 ? Reason.Retry : Reason.TimeUp);
             ++asks;
+            ++i;
         }
     }
 
