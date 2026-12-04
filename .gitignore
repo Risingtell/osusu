@@ -1,0 +1,11 @@
+keys/
+.env
+.env.*
+node_modules/
+out/
+cache/
+broadcast/
+SUBMISSION.md
+VIDEO_SCRIPT.md
+PLAN.md
+scratch*/
