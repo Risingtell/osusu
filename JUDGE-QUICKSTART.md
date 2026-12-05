@@ -1,6 +1,6 @@
 # Judge quickstart
 
-Three ways to check Osusu, from one minute to ten. None needs a wallet signature.
+Three ways to check Osusu, from one minute to ten. None needs a wallet signature. To see it first, the [2:39 demo video](https://youtu.be/k7nwTS3BMNI) shows a real try-it run and the loop on both explorers.
 
 ## 1. Get paid by a circle (about 6 minutes, in the browser)
 

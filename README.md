@@ -2,7 +2,7 @@
 
 **The savings circle that closes itself.** A rotating savings circle (osusu, ajo, esusu, adashe) on Base Sepolia whose rounds are closed by Reactive Network: the moment the last member pays, or when the round's time is up. The pot goes straight to the member whose turn it is. Nobody holds the book and nobody has to press a button.
 
-**Live:** [osusu.afriradar.com](https://osusu.afriradar.com) · **Proof:** [EVIDENCE.md](EVIDENCE.md) · **Judges:** [JUDGE-QUICKSTART.md](JUDGE-QUICKSTART.md)
+**Live:** [osusu.afriradar.com](https://osusu.afriradar.com) · **Video (2:39):** [youtu.be/k7nwTS3BMNI](https://youtu.be/k7nwTS3BMNI) · **Proof:** [EVIDENCE.md](EVIDENCE.md) · **Judges:** [JUDGE-QUICKSTART.md](JUDGE-QUICKSTART.md)
 
 > **A full circle ran on live testnets.** Four rounds, every hash a link: the last payment to the payout in **1 to 2 seconds**, a deadline closed with **nobody acting** 100 s after it passed, a round closed by **a stranger** while the automation was switched off, and the final round's pot and deposits paid out by themselves. `npm run verify` re-checks all of it against the two chains: **all checks pass**.
 >
