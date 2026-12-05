@@ -40,6 +40,7 @@ type Loop = {
   callback: { chain: "base-sepolia"; tx: Hex; at: number; closer: Address; byReactive: boolean };
   payout: { to: Address; name: string; amount: string; logIndex: number };
   covered?: { member: string; amount: string };
+  refunds?: { to: Address; name: string; amount: string }[];
   secondsFromTriggerToClose: number;
 };
 const evidence: { hub: Address; reactive: Address; circleId?: number; loops: Loop[]; manual: Record<string, Hex> } = {
@@ -124,6 +125,11 @@ async function record(name: string, id: bigint, round: bigint, trigger: Loop["tr
   const at = await blockTime(receipt.blockNumber);
   const payout = payoutIn(receipt, a.recipient);
   const covered = hubEvents(receipt.logs).find((e) => e.eventName === "Covered");
+  const refunds = hubEvents(receipt.logs).filter((e) => e.eventName === "Refunded").map((e) => ({
+    to: (e.args as any).member as Address,
+    name: NAMES[addr.findIndex((x) => x.toLowerCase() === (e.args as any).member.toLowerCase())],
+    amount: formatUnits((e.args as any).amount, 6),
+  }));
   const ask = a.byReactive ? await findAsk(id, round, lasnaFrom) : undefined;
   const who = NAMES[addr.findIndex((x) => x.toLowerCase() === a.recipient.toLowerCase())];
   const loop: Loop = {
@@ -135,6 +141,7 @@ async function record(name: string, id: bigint, round: bigint, trigger: Loop["tr
       member: NAMES[addr.findIndex((x) => x.toLowerCase() === (covered.args as any).member.toLowerCase())],
       amount: formatUnits((covered.args as any).amount, 6),
     },
+    refunds: refunds.length ? refunds : undefined,
     secondsFromTriggerToClose: at - trigger.at,
   };
   evidence.loops.push(loop);

@@ -4,7 +4,7 @@
 //   npm run verify
 import fs from "node:fs";
 import path from "node:path";
-import { decodeEventLog, type Hex, type Log, type PublicClient } from "viem";
+import { decodeEventLog, formatUnits, parseUnits, type Hex, type Log, type PublicClient } from "viem";
 import { artifact, baseClient, erc20, lasnaClient, loadDeployment, REACTIVE, ROOT } from "./lib.js";
 
 const dep = loadDeployment();
@@ -80,6 +80,25 @@ for (const loop of ev.loops) {
     const tr = t && same(t.address, dep.usdc) ? decodeEventLog({ abi: erc20, data: t.data, topics: t.topics }) : undefined;
     check(!!tr && same((tr.args as any).to, a.recipient) && same((tr.args as any).to, loop.payout.to),
       `  USDC went to the round's member (${loop.payout.name}, ${loop.payout.amount} USDC)`);
+  }
+  if (loop.refunds?.length) {
+    const refunded = decoded(cb.logs, dep.hub.address, hubAbi).filter(
+      (e) => e.eventName === "Refunded" && Number((e.args as any).circleId) === loop.circleId,
+    );
+    check(refunded.length === loop.refunds.length, `  ${loop.refunds.length} deposits refunded, no more and no fewer`);
+    for (const f of loop.refunds) {
+      const hit = refunded.find((e) => same((e.args as any).member, f.to));
+      const paid = cb.logs.some((l) => {
+        if (!same(l.address, dep.usdc)) return false;
+        try {
+          const t = decodeEventLog({ abi: erc20, data: l.data, topics: l.topics });
+          const a = t.args as any;
+          return t.eventName === "Transfer" && same(a.from, dep.hub.address) && same(a.to, f.to) && a.value === parseUnits(f.amount, 6);
+        } catch { return false; }
+      });
+      check(!!hit && formatUnits((hit.args as any).amount, 6) === f.amount && paid,
+        `  ${f.name}'s deposit refunded and paid in USDC in the same transaction (${f.amount} USDC)`);
+    }
   }
 }
 

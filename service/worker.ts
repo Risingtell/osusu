@@ -21,9 +21,11 @@ const tryAbi = parseAbi([
   "function start(address visitor) returns (uint256)",
   "function circleOf(address visitor) view returns (uint256)",
   "function AMOUNT() view returns (uint256)",
+  "function HUB() view returns (address)",
   "event Started(address indexed visitor, uint256 indexed circleId)",
 ]);
 const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)"]);
+const hubAbi = parseAbi(["function CIRCLE_FEE() view returns (uint256)"]);
 
 const lastByIp = new Map<string, number>(); // per isolate: a light brake on repeated clicks
 const json = (body: unknown, status = 200) =>
@@ -39,11 +41,20 @@ export default {
     const contract = getAddress(env.TRY_CONTRACT);
 
     if (url.pathname === "/api/health" && req.method === "GET") {
-      const [usdc, amount] = await Promise.all([
+      const [usdc, amount, eth, hub] = await Promise.all([
         client.readContract({ address: getAddress(env.USDC), abi: erc20, functionName: "balanceOf", args: [contract] }),
         client.readContract({ address: contract, abi: tryAbi, functionName: "AMOUNT" }),
+        client.getBalance({ address: contract }),
+        client.readContract({ address: contract, abi: tryAbi, functionName: "HUB" }),
       ]);
-      return json({ ok: true, contract, triesLeft: Number(usdc / (amount * 4n)) });
+      const fee = await client.readContract({ address: hub, abi: hubAbi, functionName: "CIRCLE_FEE" });
+      // A try pays out 4x AMOUNT up front (two deposits and two payments) and round 2's pot, 2x AMOUNT, comes back to
+      // the helper about 5 minutes later. So each try costs 2x AMOUNT, and the last one still needs 4x AMOUNT on hand.
+      // Each try also pays the hub's CIRCLE_FEE in ETH, which never comes back.
+      const byFee = fee > 0n ? eth / fee : BigInt(Number.MAX_SAFE_INTEGER);
+      const byUsdc = usdc >= amount * 4n ? (usdc - amount * 2n) / (amount * 2n) : 0n;
+      const min = (a: bigint, b: bigint) => (a < b ? a : b);
+      return json({ ok: true, contract, triesLeft: Number(min(byUsdc, byFee)), startableNow: Number(min(usdc / (amount * 4n), byFee)) });
     }
 
     if (url.pathname !== "/api/try" || req.method !== "POST") return json({ error: "not found" }, 404);

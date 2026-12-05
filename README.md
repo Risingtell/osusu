@@ -8,7 +8,7 @@
 >
 > **Try it with your own wallet:** paste a Base Sepolia address on the site and test USDC lands in it, paid by a circle that Reactive closes. No signature, no wallet connection.
 >
-> **44 tests**, and the suite catches **35 of 35** deliberate bugs planted in the contracts. All three contracts are source-verified on Sourcify (exact match).
+> **44 tests**, and the suite catches **35 of 35** deliberate bugs planted in the contracts ([MUTATIONS.md](MUTATIONS.md); re-run it with `npm run mutate`). All three contracts are source-verified on Sourcify (exact match).
 
 Built for the [Reactive Omni Buildathon](https://dorahacks.io/hackathon/reactive-omni-buildathon), track **Set It and Forget It**.
 
@@ -20,7 +20,7 @@ A smart contract can hold the money, but a contract cannot act by itself: someon
 
 ## Why I would keep it running
 
-Osusu was built in Kano, Nigeria, where market traders save in adashe circles every week. The part that goes wrong is never the arithmetic, it is the person: the collector who holds the money, the member who is always late, the round that waits because nobody closed it. Osusu removes that person and keeps the habit. Once a circle starts, nobody needs to look after it: payments close rounds, deadlines close rounds, missed payments are covered from deposits, and the last round refunds everyone. The event-driven part is the whole product: a payment on one chain moves money to someone else seconds later, and a deadline does the same with nobody watching.
+Osusu was built in Kano, Nigeria, where market traders save in adashe circles every week. The part that goes wrong is never the arithmetic, it is the person: the collector who holds the money, the member who is always late, the round that waits because nobody closed it. Osusu removes that person and keeps the habit. Once a circle starts, nobody needs to look after it: payments close rounds, deadlines close rounds, a first missed payment is covered from the member's own deposit, and the last round refunds every deposit left. The event-driven part is the whole product: a payment on one chain moves money to someone else seconds later, and a deadline does the same with nobody watching.
 
 ## How it works
 
@@ -44,7 +44,7 @@ sequenceDiagram
 1. **The last member pays.** `OsusuHub` on Base Sepolia emits `Paid` with the count so far and the round's deadline.
 2. **Reactive sees it and asks.** `OsusuReactive` on Lasna is subscribed to the hub's events. When the count reaches the circle's size, `react()` requests a callback at once. When a deadline passes with someone unpaid, Reactive's clock triggers the same request.
 3. **A poke, not a payout.** Reactive's callback proxy calls `closeRoundIfReady(circle, round)`. It closes the round only if the hub's own storage says everyone has paid or time is up; otherwise it does nothing. A late, repeated or stale request is harmless.
-4. **The pot moves.** USDC goes to the member whose turn it is in the same transaction. A missed payment is covered from that member's deposit, the next round opens, and after the last round every remaining deposit is refunded.
+4. **The pot moves.** USDC goes to the member whose turn it is in the same transaction. A first missed payment is covered from that member's deposit, the next round opens, and after the last round every remaining deposit is refunded.
 
 **Reactive proposes, Base decides.** The hub has no owner, no withdraw and no upgrade. The automation holds no money and has no power except to ask, and if it stops, anyone can close a ready round with `closeRound`, so nothing can get stuck.
 
@@ -67,6 +67,11 @@ Set It and Forget It means nobody is watching, so the automation is bounded:
 - **The watch list cannot be flooded.** At most 20 open rounds are watched; a round due sooner evicts the one due last. Circles must use the hub's one stablecoin, at least 0.1 USDC, and pay a fee, so spam costs money.
 - **One tick, bounded work.** A clock tick sends at most 4 requests and stops before Reactive's gas cap.
 - **A few seconds of grace** after a deadline, so the hub agrees time is up when the request lands.
+- **Anyone can refill it.** Both contracts expose `coverDebt`, so anyone can send lREACT to the automation or ETH to the hub and restart it. If it ever runs dry, the loop falls back to a manual close with `closeRound`, never a stuck pot.
+
+### What a deposit covers
+
+Each member's deposit is one round's payment, so it covers one missed payment, and the hub never pays a pot out of another member's money: only the missing member's own deposit is used, and every `RoundClosed` event records the pot actually paid. If a member keeps missing payments after their deposit is used up, the later pots are one payment short, and the event shows it. A circle with real money would size each deposit to the rounds left after that member's turn, or back it with a reputation or legal layer. This build is the mechanism those rules sit on.
 
 ## Judging criteria, mapped
 
@@ -76,7 +81,7 @@ Set It and Forget It means nobody is watching, so the automation is bounded:
 | Execution | A deadline closes a round with nobody acting | Round 2: [react on the clock](https://lasna.reactscan.net/tx/0xb1f682f7adcdf73e182ecd9571fc0e9efaf0614511469ddd1870ebe460db5e03) → [close, missed payment covered](https://sepolia.basescan.org/tx/0xfaba9653accf214a08113ab13846b363474b06e6e786a3c188ce98f4e4b2b45f) |
 | Integration | Reactive does real work: event subscriptions, callbacks and a clock it tunes itself | [OsusuReactive.sol](src/OsusuReactive.sol); a live weekly circle is watched on the 3-hour clock and its round 2 closes itself after 11 Dec 15:06 UTC ([circle 2](https://osusu.afriradar.com/?circle=2)) |
 | Usefulness | A real savings practice, without a collector who can vanish | The [try-it panel](https://osusu.afriradar.com/#try) pays test USDC into a judge's own wallet |
-| Craft | Safe by construction, tested, verified | 44 tests and 35 of 35 planted bugs caught; no owner on the hub; a stranger closed a round while the automation was off: [switched off](https://lasna.reactscan.net/tx/0x4ed88e7193905d149a86cb8f03502a6133dd81a75349540061a20a3f0db72a8a), [stranger closes](https://sepolia.basescan.org/tx/0x51a1def837e5cba5896dd3fc73f526c726514a10241576039fb12318c5288b33) |
+| Craft | The automation cannot touch the money; tested and verified | 44 tests and 35 of 35 planted bugs caught ([MUTATIONS.md](MUTATIONS.md)); no owner on the hub; a stranger closed a round while the automation was off: [switched off](https://lasna.reactscan.net/tx/0x4ed88e7193905d149a86cb8f03502a6133dd81a75349540061a20a3f0db72a8a), [stranger closes](https://sepolia.basescan.org/tx/0x51a1def837e5cba5896dd3fc73f526c726514a10241576039fb12318c5288b33) |
 
 ## Contracts
 
@@ -99,6 +104,7 @@ git clone --recursive https://github.com/Risingtell/osusu && cd osusu
 npm ci
 forge test            # 44 tests, including the whole loop with Reactive's proxy simulated
 npm run verify        # re-checks every claim in EVIDENCE.md against Base Sepolia and Lasna
+npm run mutate        # plants 35 bugs one at a time and checks the tests catch each (a few minutes)
 ```
 
 To deploy your own pair (test wallets go in `keys/`, which git ignores):
@@ -123,7 +129,7 @@ The website and the try-it service are one Cloudflare Worker ([service/worker.ts
 | [src/OsusuReactive.sol](src/OsusuReactive.sol) | The automation: watches the hub and asks it to close rounds (Reactive Lasna) |
 | [src/OsusuTry.sol](src/OsusuTry.sol) | Starts a two-person circle that pays a visitor first, for the website |
 | [test/](test/) | Hub tests, reactive tests, and full-loop tests with the proxy simulated |
-| [scripts/](scripts/) | Deploy, demo, evidence and the chain verifier |
+| [scripts/](scripts/) | Deploy, demo, evidence, the chain verifier and the mutation check |
 | [service/](service/), [web/](web/) | The website and its try-it endpoint |
 
 ## Before this buildathon

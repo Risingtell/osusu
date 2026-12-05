@@ -122,6 +122,23 @@
         "amount": "2",
         "logIndex": 3
       },
+      "refunds": [
+        {
+          "to": "0x1E3841541D68779CFE31A61fD38982450e11D941",
+          "name": "Ada",
+          "amount": "0.5"
+        },
+        {
+          "to": "0x260B5D17eCb2bAe9d6D9Ab2D4794F734CC7dC0E4",
+          "name": "Bayo",
+          "amount": "0.5"
+        },
+        {
+          "to": "0xB619aC9751FaFc09B4C54470FAf57f49477C05eE",
+          "name": "Dayo",
+          "amount": "0.5"
+        }
+      ],
       "secondsFromTriggerToClose": 2
     }
   ],

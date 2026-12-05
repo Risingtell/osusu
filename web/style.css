@@ -79,7 +79,14 @@ input:focus { outline: 3px solid var(--gold); outline-offset: 2px; }
 .bar nav { display: flex; gap: clamp(0.8rem, 2vw, 1.8rem); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.12em; }
 .bar nav a { text-decoration: none; opacity: 0.8; }
 .bar nav a:hover { opacity: 1; color: var(--gold); }
-@media (max-width: 720px) { .bar nav a:not(:last-child) { display: none; } }
+@media (max-width: 720px) {
+  .bar nav { gap: 0.85rem; font-size: 0.68rem; letter-spacing: 0.08em; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; padding-block: 4px; }
+  .bar nav::-webkit-scrollbar { display: none; }
+  .bar nav .wide { display: none; }
+  .brand { flex-shrink: 0; }
+}
+@media (max-width: 380px) { .brand__word { display: none; } }
+@media (max-width: 340px) { .bar nav { gap: 0.6rem; letter-spacing: 0.03em; } }
 
 /* hero */
 .hero { padding-block: clamp(3rem, 7vw, 6rem); }

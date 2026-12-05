@@ -19,6 +19,7 @@ const hubAbi = parseAbi([
   "function getMembers(uint256) view returns (address[])",
   "function hasPaid(uint256, uint256, address) view returns (bool)",
   "function hasJoined(uint256, address) view returns (bool)",
+  "function depositOf(uint256, address) view returns (uint256)",
   "event RoundClosed(uint256 indexed circleId, uint256 indexed round, address indexed recipient, uint256 pot, uint256 paidCount, address closer, address requester, bool byReactive)",
 ]);
 const rcAbi = parseAbi([
@@ -119,8 +120,11 @@ async function load() {
     r > 0 && !c.done
       ? base.readContract({ address: hub, abi: hubAbi, functionName: "hasPaid", args: [BigInt(id), BigInt(r), m] })
       : base.readContract({ address: hub, abi: hubAbi, functionName: "hasJoined", args: [BigInt(id), m] })));
+  const deposits = r > 0 && !c.done
+    ? await Promise.all(members.map((m) => base.readContract({ address: hub, abi: hubAbi, functionName: "depositOf", args: [BigInt(id), m] })))
+    : members.map(() => null);
   if (!mayDraw("circle", id, seq)) return;
-  circle = { ...c, id, members, flags };
+  circle = { ...c, id, members, flags, deposits };
   render();
   loadAutomation(id, circle, seq).catch(() => {});
   loadCloses(id, circle, seq).catch(() => {});
@@ -138,7 +142,11 @@ function render() {
     if (c.done || i < r - 1) { state = "Took the pot"; cls = "st--took"; }
     else if (r === 0) { state = c.flags[i] ? "Joined" : "Not joined"; cls = c.flags[i] ? "st--paid" : "st--wait"; }
     else if (c.flags[i]) { state = "Paid this round"; cls = "st--paid"; }
-    else { state = Date.now() / 1000 > Number(c.endsAt) ? "Late: deposit covers" : "Not paid yet"; cls = Date.now() / 1000 > Number(c.endsAt) ? "st--late" : "st--wait"; }
+    else if (Date.now() / 1000 > Number(c.endsAt)) {
+      const left = c.deposits?.[i];
+      state = left == null || left >= c.amount ? "Late: deposit covers" : left > 0n ? "Late: deposit covers part" : "Late: deposit used up";
+      cls = "st--late";
+    } else { state = "Not paid yet"; cls = "st--wait"; }
     if (!c.done && r > 0 && i === r - 1 && c.flags[i]) state = "Paid · takes this pot";
     return `<div class="member${!c.done && i === r - 1 ? " member--turn" : ""}">
       <div class="member__order">Takes round ${i + 1}</div>
@@ -297,7 +305,7 @@ $("pickForm").addEventListener("submit", (e) => {
 // ------------------------------------------------------------ evidence table
 if (evidence?.loops?.length) {
   $("evTable").innerHTML = `<thead><tr><th>#</th><th>What happens</th><th>Origin, Base Sepolia</th><th>react(), Lasna</th><th>Close, Base Sepolia</th><th>Money moved</th><th>Trigger to close</th></tr></thead><tbody>${
-    evidence.loops.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}</td><td>${esc(l.trigger.what)}${l.trigger.tx && l.trigger.tx !== "0x" ? `<br>${tx(l.trigger.tx)}` : ""}</td><td>${l.react ? `${tx(l.react.tx, "lasna")}<br><span class="small muted">${esc(l.react.reason)}</span>` : "none: automation off"}</td><td>${tx(l.callback.tx)}</td><td>${esc(l.payout.amount)} USDC to ${esc(l.payout.name)}${l.covered ? `<br><span class="small muted">${esc(l.covered.member)}'s deposit covered ${esc(l.covered.amount)}</span>` : ""}</td><td class="mono">${l.secondsFromTriggerToClose} s</td></tr>`).join("")
+    evidence.loops.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.name)}</td><td>${esc(l.trigger.what)}${l.trigger.tx && l.trigger.tx !== "0x" ? `<br>${tx(l.trigger.tx)}` : ""}</td><td>${l.react ? `${tx(l.react.tx, "lasna")}<br><span class="small muted">${esc(l.react.reason)}</span>` : "none: automation off"}</td><td>${tx(l.callback.tx)}</td><td>${esc(l.payout.amount)} USDC to ${esc(l.payout.name)}${l.covered ? `<br><span class="small muted">${esc(l.covered.member)}'s deposit covered ${esc(l.covered.amount)}</span>` : ""}${l.refunds?.length ? `<br><span class="small muted">deposits refunded: ${l.refunds.map((f) => `${esc(f.amount)} to ${esc(f.name)}`).join(", ")}</span>` : ""}</td><td class="mono">${l.secondsFromTriggerToClose} s</td></tr>`).join("")
   }</tbody>`;
 } else {
   $("evTable").innerHTML = `<tbody><tr><td class="muted">The evidence run has not happened yet.</td></tr></tbody>`;

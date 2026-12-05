@@ -43,7 +43,7 @@ forge test        # 44 tests, including the full loop with Reactive's proxy simu
 |---|---|
 | The callback Reactive delivers: a poke that checks the hub's own storage | [OsusuHub.closeRoundIfReady](src/OsusuHub.sol#L252) |
 | When a round may close: everyone paid, or time is up | [OsusuHub.isReady](src/OsusuHub.sol#L242) |
-| The close: cover missed payments from deposits, pay the pot, open the next round | [OsusuHub._close](src/OsusuHub.sol#L340) |
+| The close: cover a missed payment from the member's own deposit, pay the pot, open the next round | [OsusuHub._close](src/OsusuHub.sol#L340) |
 | What Reactive does with each hub event and clock tick | [OsusuReactive.react](src/OsusuReactive.sol#L144) |
 | The cross-chain request | [OsusuReactive._ask](src/OsusuReactive.sol#L277) |
 | The clock that sleeps while deadlines are far away | [OsusuReactive._retune](src/OsusuReactive.sol#L298) |

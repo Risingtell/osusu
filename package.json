@@ -15,6 +15,7 @@
     "verify-source": "tsx scripts/verify-source.ts",
     "fund-try": "tsx scripts/fund-try.ts",
     "live-circle": "tsx scripts/live-circle.ts",
+    "mutate": "tsx scripts/mutate.ts",
     "abi": "node -e \"for (const n of ['OsusuHub','OsusuReactive','OsusuTry']) require('fs').writeFileSync('abi/'+n+'.json', JSON.stringify(require('./out/'+n+'.sol/'+n+'.json').abi, null, 2) + '\n')\""
   },
   "dependencies": {
