@@ -46,7 +46,7 @@
             <p class="eyebrow eyebrow--onDark">Live from Base Sepolia and Reactive Lasna</p>
             <h2 class="h-lg" id="circleName">Loading the circle…</h2>
           </div>
-          <form class="pick" id="pickForm">
+          <form class="pick" id="pickForm" onsubmit="return false">
             <label for="pickInput">Circle</label>
             <input id="pickInput" class="mono" inputmode="numeric" autocomplete="off" size="4">
             <button class="btn btn--small" type="submit">Show</button>
@@ -127,10 +127,10 @@
           <p class="small">No signature and no wallet connection: you only receive. Test USDC on Base Sepolia, worth nothing.</p>
         </div>
         <div class="tryBox">
-          <form id="tryForm">
+          <form id="tryForm" onsubmit="return false">
             <label for="tryInput">Your Base Sepolia address</label>
             <input id="tryInput" class="mono" placeholder="0x…" autocomplete="off" spellcheck="false">
-            <button class="btn btn--dark" type="submit" id="tryBtn">Start my circle</button>
+            <button class="btn btn--dark" type="submit" id="tryBtn" disabled>Start my circle</button>
           </form>
           <ol class="tryLog" id="tryLog"></ol>
         </div>
